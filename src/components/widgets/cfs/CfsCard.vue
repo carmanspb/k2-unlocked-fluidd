@@ -753,6 +753,8 @@ export default class CfsCard extends Mixins(StateMixin) {
       }
       if (response.topology !== this.api.topology || session !== this.api.session_id) return
       const { material, color, brand, name } = response.profile
+      this.profilePage = 'details'
+      this.materialGroup = 'All'
       this.profile = {
         ...response,
         session,
