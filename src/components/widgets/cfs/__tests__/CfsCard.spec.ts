@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import Vue from 'vue'
+import Vue, { type VueConstructor } from 'vue'
 import type { CfsApiStatus, CfsPrinterStatus } from '../protocol'
 
 // Load the Vue SFC in Vite's runtime. The Node-only test TS project does not
 // include Fluidd's Vue instance augmentations or the browser worker types.
 const cardModule = '../CfsCard.vue'
 const socketModule = '../../../../api/socketActions'
-const { default: CfsCard } = await import(cardModule)
+const { default: CfsCard } = (await import(cardModule)) as {
+  default: VueConstructor<CfsCardInstance>
+}
 const { SocketActions } = (await import(socketModule)) as {
   SocketActions: {
     cfsSubmit(
@@ -21,6 +22,8 @@ const { SocketActions } = (await import(socketModule)) as {
 
 interface CfsCardInstance extends Vue {
   supportsCfs: boolean
+  profilePage: 'details' | 'material' | 'color'
+  profile: { readOnly: boolean } | null
   selectedIndex: number | null
   select(index: number): void
   selectUnit(address: number): void
@@ -79,7 +82,7 @@ function fixture() {
       })
     }
   })
-  return { card: card as unknown as CfsCardInstance, printer, api, box }
+  return { card, printer, api, box }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -147,7 +150,14 @@ describe('K2 Unlocked CFS card', () => {
       profile
     }))
 
+    await card.openProfile(16)
+    card.profilePage = 'color'
+    card.profile = null
+    emit.mockClear()
+
     await card.openProfile(15)
+    expect(card.profilePage).toBe('details')
+    expect(card.profile).toMatchObject({ readOnly: true })
     await card.saveProfile()
     expect(emit).toHaveBeenCalledTimes(1)
 
