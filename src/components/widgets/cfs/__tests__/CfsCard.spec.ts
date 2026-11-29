@@ -34,7 +34,7 @@ interface CfsCardInstance extends Vue {
   saveProfile(): Promise<void>
 }
 
-function fixture() {
+function fixture () {
   const box: CfsPrinterStatus = {
     data_ready: true,
     loaded_slot: 15,
@@ -71,7 +71,7 @@ function fixture() {
   }
   const printer = Vue.observable({ box, box_api: api })
   const card = new CfsCard({
-    beforeCreate() {
+    beforeCreate () {
       Object.assign(this, {
         $typedState: { printer: { printer } },
         $typedGetters: {

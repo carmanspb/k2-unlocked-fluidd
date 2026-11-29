@@ -86,7 +86,7 @@ export type CfsSubmitRequest = CfsRequestIdentity & {
   slot: number | 'external'
 }
 
-export function spoolColor(color?: string) {
+export function spoolColor (color?: string) {
   if (!color || !/^#?[a-f\d]{6}$/i.test(color)) return undefined
 
   return '#' + color.replace(/^#/, '')
