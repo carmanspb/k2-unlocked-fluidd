@@ -155,6 +155,10 @@ declare namespace Klipper {
 
       mmu_machine: MmuMachineState;
 
+      box: import('@/components/widgets/cfs/protocol').CfsPrinterStatus;
+
+      box_api: import('@/components/widgets/cfs/protocol').CfsApiStatus;
+
       AFC: AfcState;
 
       [key: `AFC_extruder ${string}`]: AfcExtruderState;

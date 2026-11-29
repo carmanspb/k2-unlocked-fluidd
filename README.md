@@ -1,70 +1,19 @@
-# Fluidd
+# K2 Unlocked Fluidd
 
-Fluidd is a free and open-source Klipper web interface for managing your 3d printer.
+The Fluidd web interface adapted for [K2 Unlocked](https://github.com/carmanspb/k2-unlocked), a community software distribution for Creality K2 printers. This fork is based on [upstream Fluidd](https://github.com/fluidd-core/fluidd).
 
-![Fluidd](/docs/docs/assets/images/preview_sliced.png "Fluidd")
+## K2 integration
 
-## Features
+Fluidd connects to Klipper through Moonraker. The Creality Filament System (CFS) dashboard card follows the [K2 Unlocked Mainsail layout](https://github.com/carmanspb/k2-unlocked-mainsail/pull/1), with a separate spool holder, selectors for up to four CFS boxes, live slot colors, and a nozzle icon on the loaded spool. The Fluidd card uses the same CFS API as Mainsail for load, unload, per-slot RFID refresh, and profile editing. The card appears when Klipper reports CFS API version 1.
 
-- Responsive UI, supports desktop, tablets and mobile
-- Customizable layouts. Move any panel where YOU want
-- Built-in color themes
-- Manage multiple printers from one Fluidd install
-- [See our docs for more!](https://docs.fluidd.xyz)
+- [K2 Unlocked Klipper](https://github.com/carmanspb/k2-unlocked-klipper) owns CFS state, print interlocks, motion, and recovery.
+- [K2 Unlocked Moonraker](https://github.com/carmanspb/k2-unlocked-moonraker) forwards CFS requests and live printer status.
+- [K2 Unlocked Config](https://github.com/carmanspb/k2-unlocked-config) owns printer profiles and G-code macros.
 
-## Support & Documentation
+## Development
 
-See our [Docs](https://docs.fluidd.xyz).
-Join our [Discord!](https://discord.gg/GZ3D5tqfcF).
+Use the Node.js and pnpm versions declared in [package.json](package.json). Run `pnpm install --frozen-lockfile` to install dependencies, `pnpm dev` to start the development server, and `pnpm build` to build Fluidd. See the [Fluidd documentation](https://docs.fluidd.xyz/) for standard setup and configuration, and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance.
 
-Want to help out? Read the [contributing guidelines](/CONTRIBUTING.md) and our [code of conduct](/.github/CODE_OF_CONDUCT.md).
+## License and credits
 
-Found a security issue? Please follow our [security policy](/.github/SECURITY.md).
-
-## How to use?
-
-Fluidd can be easily installed via [KIAUH](https://github.com/dw-0/kiauh), along with Klipper, Moonraker, and all of the required dependencies.
-
-Please see the [docs](https://docs.fluidd.xyz) for help with installation and configuration.
-
-## Where to download?
-
-You can download the latest release [here](https://github.com/fluidd-core/fluidd/releases/latest).
-
-Older releases can be found [here](https://github.com/fluidd-core/fluidd/releases).
-
-## Docker support
-
-We have an [official docker image](https://github.com/fluidd-core/fluidd/pkgs/container/fluidd), serving Fluidd by default on port 80.
-
-For those who have specific security requirements and need/want to run an unprivileged container, we also have an [unprivileged docker image](https://github.com/fluidd-core/fluidd/pkgs/container/fluidd-unprivileged) available, serving Fluidd by default on port 8080.
-
-Both of these docker images are updated for each release and on each commit.
-
-## Official sponsors
-
-[![LDO](/docs/docs/assets/images/logo_ldo.svg "LDO")](https://ldomotors.com/)
-
-LDO, Excellence in Motion. LDO is an official sponsor of Fluidd.
-
-## Supporting Fluidd
-
-Fluidd development is driven by passionate volunteers who dedicate their time to improving and expanding its capabilities.
-
-Your sponsorship can help us enhance Fluidd, introduce new features, and ensure it remains accessible to all Klipper users.
-
-Your support can make a significant impact on the evolution of Fluidd. Please consider [sponsoring Fluidd](https://github.com/sponsors/fluidd-core).
-
-## Credits
-
-A big thank you to:
-
-- the [Voron Community](http://vorondesign.com/)
-- Kevin O'Connor for [Klipper](https://github.com/Klipper3d/klipper)
-- Eric Callahan for [Moonraker](https://github.com/Arksine/moonraker)
-- Dominik Willner for [KIAUH](https://github.com/dw-0/kiauh)
-- Ray for [MainsailOS](https://github.com/raymondh2/MainsailOS)
-
-## Misc
-
-This project is tested with BrowserStack
+This fork is distributed under the [GNU General Public License version 3](LICENSE). Fluidd was created by Craig Bassett and is maintained by the [Fluidd team and contributors](https://github.com/fluidd-core/fluidd/graphs/contributors). It relies on [Klipper](https://github.com/Klipper3d/klipper) and [Moonraker](https://github.com/Arksine/moonraker).

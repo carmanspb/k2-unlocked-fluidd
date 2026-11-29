@@ -41,6 +41,7 @@ import ToolheadCard from '@/components/widgets/toolhead/ToolheadCard.vue'
 import TemperatureCard from '@/components/widgets/thermals/TemperatureCard.vue'
 import CameraCard from '@/components/widgets/camera/CameraCard.vue'
 import MacrosCard from '@/components/widgets/macros/MacrosCard.vue'
+import CfsCard from '@/components/widgets/cfs/CfsCard.vue'
 import ConsoleCard from '@/components/widgets/console/ConsoleCard.vue'
 import OutputsCard from '@/components/widgets/outputs/OutputsCard.vue'
 import PrinterLimitsCard from '@/components/widgets/limits/PrinterLimitsCard.vue'
@@ -67,6 +68,7 @@ import type Sortable from 'sortablejs'
     CameraCard,
     PrinterLimitsCard,
     RetractCard,
+    CfsCard,
     ConsoleCard,
     OutputsCard,
     BedMeshCard,
@@ -237,6 +239,10 @@ export default class Dashboard extends Mixins(StateMixin) {
     if (item.id === 'sensors-card' && !this.hasSensors) return true
     if (item.id === 'temperature-card' && !this.hasHeatersOrTemperatureSensors) return true
     if (item.id === 'afc-card' && !this.supportsAfc) return true
+    if (item.id === 'cfs-card') {
+      const printer = this.$typedState.printer.printer
+      if (printer.box == null || printer.box_api?.api_version !== 1) return true
+    }
 
     // Otherwise return the opposite of whatever the enabled state is.
     return !item.enabled
