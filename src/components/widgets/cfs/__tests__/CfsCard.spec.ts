@@ -1,0 +1,177 @@
+// @vitest-environment jsdom
+import Vue, { type VueConstructor } from 'vue'
+import type { CfsApiStatus, CfsPrinterStatus } from '../protocol'
+
+// Load the Vue SFC in Vite's runtime. The Node-only test TS project does not
+// include Fluidd's Vue instance augmentations or the browser worker types.
+const cardModule = '../CfsCard.vue'
+const socketModule = '../../../../api/socketActions'
+const { default: CfsCard } = (await import(cardModule)) as {
+  default: VueConstructor<CfsCardInstance>
+}
+const { SocketActions } = (await import(socketModule)) as {
+  SocketActions: {
+    cfsSubmit(
+      params: Moonraker.MethodParams<'printer.box.api.submit'>
+    ): Promise<Moonraker.MethodResult<'printer.box.api.submit'>>
+    cfsProfile(
+      params: Moonraker.MethodParams<'printer.box.api.profile'>
+    ): Promise<Moonraker.MethodResult<'printer.box.api.profile'>>
+  }
+}
+
+interface CfsCardInstance extends Vue {
+  supportsCfs: boolean
+  profilePage: 'details' | 'material' | 'color'
+  profile: { readOnly: boolean } | null
+  selectedIndex: number | null
+  select(index: number): void
+  selectUnit(address: number): void
+  submit(action: 'load' | 'unload' | 'rfid_refresh', index?: number): Promise<void>
+  slotColor(index: number, online: boolean): string | undefined
+  isLoaded(index: number): boolean
+  openProfile(index: number): Promise<void>
+  saveProfile(): Promise<void>
+}
+
+function fixture () {
+  const box: CfsPrinterStatus = {
+    data_ready: true,
+    loaded_slot: 15,
+    boxes: Array.from({ length: 4 }, (_, box) => ({
+      address: box + 1,
+      online: true,
+      slots: Array.from({ length: 4 }, (_, slot) => box * 4 + slot),
+      temp_c: 22,
+      humidity_pct: 30,
+      fault: null
+    })),
+    slots: Array.from({ length: 17 }, (_, index) => ({
+      index,
+      loaded: index === 15,
+      present: true,
+      material: 'PETG',
+      color: index === 15 ? 'E0FF23' : '24A9B8',
+      name: '',
+      external: index === 16,
+      rfid_percent: index === 15 ? 0 : null
+    })),
+    recovery: { blocked: false, reason: null },
+    operation: null
+  }
+  const api: CfsApiStatus = {
+    api_version: 1,
+    session_id: 'test',
+    next_request_id: 'test:1',
+    topology: 'four-boxes',
+    backend_ready: true,
+    active_request_id: null,
+    capabilities: { operations: ['load', 'unload', 'rfid_refresh'] },
+    results: []
+  }
+  const printer = Vue.observable({ box, box_api: api })
+  const card = new CfsCard({
+    beforeCreate () {
+      Object.assign(this, {
+        $typedState: { printer: { printer } },
+        $typedGetters: {
+          'socket/getIsReady': true,
+          'printer/getKlippyReady': true,
+          'printer/getPrinterState': 'standby'
+        }
+      })
+    }
+  })
+  return { card, printer, api, box }
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('K2 Unlocked CFS card', () => {
+  it('requires API v1 and gives the spool holder priority by default', () => {
+    const { card, api } = fixture()
+    expect(card.supportsCfs).toBe(true)
+    expect(card.selectedIndex).toBe(16)
+    api.api_version = 2
+    expect(card.supportsCfs).toBe(false)
+    card.$destroy()
+  })
+
+  it('refreshes the actual slot in box four without changing the selected source', async () => {
+    const { card } = fixture()
+    const emit = vi.spyOn(SocketActions, 'cfsSubmit').mockResolvedValue({
+      ok: false,
+      api_version: 1,
+      error: { code: 'test', message: 'Mock response' }
+    })
+
+    await card.submit('rfid_refresh', 15)
+
+    expect(emit).toHaveBeenCalledWith({
+      request: {
+        api_version: 1,
+        request_id: 'test:1',
+        topology: 'four-boxes',
+        operation: 'rfid_refresh',
+        slot: 15
+      }
+    })
+    expect(card.selectedIndex).toBe(16)
+    expect(card.slotColor(15, true)).toBe('#E0FF23')
+    expect(card.slotColor(15, false)).toBeUndefined()
+    expect(card.isLoaded(15)).toBe(true)
+    expect(card.isLoaded(16)).toBe(false)
+    card.$destroy()
+  })
+
+  it('does not use a slot selected under a previous topology or a hidden box', async () => {
+    const { card, api } = fixture()
+    const emit = vi.spyOn(SocketActions, 'cfsSubmit')
+    card.select(12)
+    card.selectUnit(2)
+    expect(card.selectedIndex).toBeNull()
+    await card.submit('load')
+    card.select(12)
+    expect(card.selectedIndex).toBe(12)
+    api.topology = 'reconnected'
+    await card.submit('load')
+    expect(emit).not.toHaveBeenCalled()
+    card.$destroy()
+  })
+
+  it('reads RFID without writing it and saves a manual spool profile by revision', async () => {
+    const { card } = fixture()
+    const profile = { material: 'PETG', color: 'E0FF23', brand: '', name: '' }
+    const emit = vi.spyOn(SocketActions, 'cfsProfile').mockImplementation(async ({ request }) => ({
+      ok: true,
+      slot: request.slot,
+      topology: 'four-boxes',
+      revision: 'revision-1',
+      profile
+    }))
+
+    await card.openProfile(16)
+    card.profilePage = 'color'
+    card.profile = null
+    emit.mockClear()
+
+    await card.openProfile(15)
+    expect(card.profilePage).toBe('details')
+    expect(card.profile).toMatchObject({ readOnly: true })
+    await card.saveProfile()
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    await card.openProfile(16)
+    await card.saveProfile()
+    expect(emit).toHaveBeenLastCalledWith({
+      request: {
+        api_version: 1,
+        slot: 'external',
+        topology: 'four-boxes',
+        if_revision: 'revision-1',
+        changes: profile
+      }
+    })
+    card.$destroy()
+  })
+})

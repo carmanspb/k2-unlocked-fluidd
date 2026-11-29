@@ -96,6 +96,7 @@ declare module 'vue' {
     VCardTitle: typeof import('vuetify/lib')['VCardTitle']
     VCheckbox: typeof import('vuetify/lib')['VCheckbox']
     VChip: typeof import('vuetify/lib')['VChip']
+    VChipGroup: typeof import('vuetify/lib')['VChipGroup']
     VCol: typeof import('vuetify/lib')['VCol']
     VColorPicker: typeof import('vuetify/lib')['VColorPicker']
     VCombobox: typeof import('vuetify/lib')['VCombobox']

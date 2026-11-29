@@ -17,6 +17,18 @@ const baseEmit = async <
 }
 
 export const SocketActions = {
+  cfsProfile (params: Moonraker.MethodParams<'printer.box.api.profile'>) {
+    return baseEmit('printer.box.api.profile', { params })
+  },
+
+  cfsSubmit (params: Moonraker.MethodParams<'printer.box.api.submit'>) {
+    return baseEmit('printer.box.api.submit', { params })
+  },
+
+  cfsCancel (params: Moonraker.MethodParams<'printer.box.api.cancel'>) {
+    return baseEmit('printer.box.api.cancel', { params })
+  },
+
   machineServicesRestart (service: string, options?: RequestOptions) {
     return baseEmit(
       'machine.services.restart', {
