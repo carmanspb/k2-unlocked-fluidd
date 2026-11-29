@@ -108,7 +108,8 @@ export const createState = (): LayoutState => {
           { id: 'gcode-preview-card', enabled: true, collapsed: false },
           { id: 'bed-mesh-card', enabled: false, collapsed: false },
           { id: 'beacon-card', enabled: false, collapsed: false },
-          { id: 'afc-card', enabled: true, collapsed: false }
+          { id: 'afc-card', enabled: true, collapsed: false },
+          { id: 'cfs-card', enabled: true, collapsed: false }
         ]
       },
       diagnostics: {
