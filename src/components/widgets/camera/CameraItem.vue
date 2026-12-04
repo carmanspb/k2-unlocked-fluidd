@@ -108,19 +108,31 @@
         <v-icon>$openInNew</v-icon>
       </a>
     </div>
+    <button
+      v-if="klippyReady && camera.service !== 'device' && chamberLight !== undefined"
+      type="button"
+      class="camera-light"
+      :aria-label="$t('app.general.label.chamber_light').toString()"
+      :aria-pressed="chamberLight > 0"
+      @click.stop="toggleChamberLight"
+    >
+      <v-icon color="white">{{ chamberLight > 0 ? mdiLightbulbOn : mdiLightbulbOutline }}</v-icon>
+    </button>
   </v-sheet>
 </template>
 
 <script lang="ts">
+import { mdiLightbulbOn, mdiLightbulbOutline } from '@mdi/js'
 import { startCase } from 'lodash-es'
-import { Component, Vue, Prop, Watch, Ref } from 'vue-property-decorator'
+import { Component, Mixins, Prop, Watch, Ref } from 'vue-property-decorator'
 import { CameraComponents } from '@/dynamicImports'
 import type CameraMixin from '@/mixins/camera'
+import StateMixin from '@/mixins/state'
 import type { CameraFullscreenAction } from '@/store/config/types'
 import type { CameraConnectionStatus, CameraNameMenuItem } from '@/types'
 
 @Component({})
-export default class CameraItem extends Vue {
+export default class CameraItem extends Mixins(StateMixin) {
   @Prop({ type: Object, required: true })
   readonly camera!: Moonraker.Webcam.Entry
 
@@ -132,6 +144,21 @@ export default class CameraItem extends Vue {
 
   @Ref('component-instance')
   readonly componentInstance!: CameraMixin
+
+  readonly mdiLightbulbOn = mdiLightbulbOn
+  readonly mdiLightbulbOutline = mdiLightbulbOutline
+
+  get chamberLight() {
+    return this.$typedState.printer.printer['output_pin chamber_led']?.value
+  }
+
+  toggleChamberLight() {
+    const value = this.chamberLight
+    if (this.klippyReady && value !== undefined) {
+      const scale = this.$typedGetters['printer/getPinByName']('chamber_led')?.scale ?? 1
+      this.sendGcode(`SET_PIN PIN=chamber_led VALUE=${value > 0 ? 0 : scale}`)
+    }
+  }
 
   status: CameraConnectionStatus = 'disconnected'
   rawCameraUrl = ''
@@ -243,5 +270,25 @@ iframe.camera-image {
   text-align: right;
   right: 0;
   border-top-left-radius: 4px;
+}
+
+.camera-light {
+  position: absolute;
+  z-index: 4;
+  inset-inline-end: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  background: rgba(15, 18, 23, 0.48);
+  cursor: pointer;
+}
+
+.camera-light:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 </style>
