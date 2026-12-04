@@ -155,7 +155,8 @@ export default class CameraItem extends Mixins(StateMixin) {
   toggleChamberLight() {
     const value = this.chamberLight
     if (this.klippyReady && value !== undefined) {
-      this.sendGcode(`SET_PIN PIN=chamber_led VALUE=${value > 0 ? 0 : 1}`)
+      const scale = this.$typedGetters['printer/getPinByName']('chamber_led')?.scale ?? 1
+      this.sendGcode(`SET_PIN PIN=chamber_led VALUE=${value > 0 ? 0 : scale}`)
     }
   }
 
