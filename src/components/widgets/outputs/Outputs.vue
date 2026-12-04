@@ -64,7 +64,7 @@ export default class Outputs extends Mixins(StateMixin) {
       ...fans,
       ...pins.sort((a, b) => +a.pwm - +b.pwm || a.name.localeCompare(b.name)),
       ...leds
-    ]
+    ].sort((a, b) => Number(b.controllable) - Number(a.controllable))
 
     const [col1, col2] =
       items.length > 1 ? [items.splice(0, Math.ceil(items.length / 2)), items] : [items, []]
