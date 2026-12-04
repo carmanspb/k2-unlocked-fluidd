@@ -54,7 +54,13 @@ export default class OutputFan extends Mixins(StateMixin, BrowserMixin) {
   @Prop({ type: Object, required: true })
   readonly fan!: Fan
 
+  get isChamberHeaterFan() {
+    return this.fan.key === 'heater_fan chamber_heater_fan'
+  }
+
   get prettyValue() {
+    if (this.isChamberHeaterFan) return `${Math.round((this.fan.speed ?? 0) * 100)} %`
+
     return this.value === 0 ? this.$t('app.general.label.off') : `${this.value} %`
   }
 
@@ -80,7 +86,8 @@ export default class OutputFan extends Mixins(StateMixin, BrowserMixin) {
   }
 
   get rpm() {
-    return this.fan.rpm ? this.fan.rpm.toFixed() + ' rpm' : undefined
+    const rpm = this.fan.rpm
+    return rpm || (this.isChamberHeaterFan && rpm === 0) ? rpm.toFixed() + ' rpm' : undefined
   }
 
   get customRules() {
