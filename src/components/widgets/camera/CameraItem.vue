@@ -109,12 +109,11 @@
       </a>
     </div>
     <button
-      v-if="camera.service !== 'device' && chamberLight !== undefined"
+      v-if="klippyReady && camera.service !== 'device' && chamberLight !== undefined"
       type="button"
       class="camera-light"
       :aria-label="$t('app.general.label.chamber_light').toString()"
       :aria-pressed="chamberLight > 0"
-      :disabled="!klippyReady"
       @click.stop="toggleChamberLight"
     >
       <v-icon color="white">{{ chamberLight > 0 ? mdiLightbulbOn : mdiLightbulbOutline }}</v-icon>
