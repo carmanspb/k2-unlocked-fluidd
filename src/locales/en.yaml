@@ -407,6 +407,7 @@ app:
 
         To power on the printer, please click the button on the left.
     label:
+      chamber_light: Chamber light
       accel_to_decel: Accel to Decel
       acceleration: Acceleration
       accepted_screws: Accepted screws
