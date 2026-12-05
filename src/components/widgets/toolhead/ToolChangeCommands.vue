@@ -60,6 +60,7 @@ import StateMixin from '@/mixins/state'
 import type { Macro } from '@/store/macros/types'
 import type { GcodeCommands } from '@/store/printer/types'
 import type { Spool } from '@/store/spoolman/types'
+import { getGenericToolChangeCommandNames } from './tool-change-commands'
 
 type ToolChangeCommand = {
   name: string
@@ -76,10 +77,10 @@ export default class ToolChangeCommands extends Mixins(StateMixin) {
   }
 
   get toolChangeCommands(): ToolChangeCommand[] {
+    const printer = this.$typedState.printer.printer
     const availableCommands = this.availableCommands
 
-    return Object.keys(availableCommands)
-      .filter(command => /^t\d+$/i.test(command))
+    return getGenericToolChangeCommandNames(printer, availableCommands)
       .map((command): ToolChangeCommand => {
         const { help } = availableCommands[command]
         const description =
