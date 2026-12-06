@@ -21,6 +21,7 @@ const { SocketActions } = (await import(socketModule)) as {
 }
 
 interface CfsCardInstance extends Vue {
+  profileTemperature: number | null | undefined
   supportsCfs: boolean
   filteredMaterials: (CfsMaterialPreset & { id: string })[]
   chooseMaterial(preset: CfsMaterialPreset): void
@@ -161,11 +162,13 @@ describe('K2 Unlocked CFS card', () => {
       slot: 'external',
       topology: 'four-boxes',
       revision: 'revision-1',
-      profile: { material: '', color: 'E0FF23', brand: '', name: '' }
+      profile: { material: 'PLA', color: 'E0FF23', brand: '', name: '', target_temperature: 220 }
     })
     await card.openProfile(16)
     expect(card.filteredMaterials.map(preset => preset.name)).toEqual(['Hyper PLA'])
+    expect(card.profileTemperature).toBe(220)
     card.chooseMaterial(card.filteredMaterials[0])
+    expect(card.profileTemperature).toBe(215)
     await card.saveProfile()
     expect(emit).toHaveBeenLastCalledWith({
       request: {
@@ -209,7 +212,7 @@ describe('K2 Unlocked CFS card', () => {
         slot: 'external',
         topology: 'four-boxes',
         if_revision: 'revision-1',
-        changes: profile
+        changes: { ...profile, target_temp: undefined }
       }
     })
     card.$destroy()
