@@ -25,6 +25,7 @@ interface CfsCardInstance extends Vue {
   supportsCfs: boolean
   filteredMaterials: (CfsMaterialPreset & { id: string })[]
   chooseMaterial(preset: CfsMaterialPreset): void
+  resetProfile(): void
   profilePage: 'details' | 'material' | 'color'
   profile: { readOnly: boolean } | null
   selectedIndex: number | null
@@ -179,6 +180,12 @@ describe('K2 Unlocked CFS card', () => {
         changes: { material: 'PLA', color: 'E0FF23', name: 'Hyper PLA', brand: 'Creality', target_temp: 215 }
       }
     })
+    await card.openProfile(16)
+    card.resetProfile()
+    card.chooseMaterial(card.filteredMaterials[0])
+    expect(card.profileTemperature).toBe(215)
+    card.chooseMaterial({ name: 'Other PLA', material: 'PLA', target_temp: 225 })
+    expect(card.profileTemperature).toBe(225)
     card.$destroy()
   })
 

@@ -797,8 +797,13 @@ export default class CfsCard extends Mixins(StateMixin) {
 
   resetProfile () {
     if (!this.profile || this.profile.readOnly) return
-    this.profile.values = { material: '', color: '', brand: '', name: '' }
-    if (this.api.capabilities.profile_write?.includes('target_temp')) this.profile.values.target_temp = null
+    this.profile.values = {
+      material: '',
+      color: '',
+      brand: '',
+      name: '',
+      target_temp: this.api.capabilities.profile_write?.includes('target_temp') ? null : undefined
+    }
   }
 
   async openProfile (index: number) {
