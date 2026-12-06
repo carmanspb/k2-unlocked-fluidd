@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import Vue, { type VueConstructor } from 'vue'
-import type { CfsApiStatus, CfsPrinterStatus } from '../protocol'
+import type { CfsApiStatus, CfsMaterialPreset, CfsPrinterStatus } from '../protocol'
 
 // Load the Vue SFC in Vite's runtime. The Node-only test TS project does not
 // include Fluidd's Vue instance augmentations or the browser worker types.
@@ -22,6 +22,8 @@ const { SocketActions } = (await import(socketModule)) as {
 
 interface CfsCardInstance extends Vue {
   supportsCfs: boolean
+  filteredMaterials: (CfsMaterialPreset & { id: string })[]
+  chooseMaterial(preset: CfsMaterialPreset): void
   profilePage: 'details' | 'material' | 'color'
   profile: { readOnly: boolean } | null
   selectedIndex: number | null
@@ -69,7 +71,11 @@ function fixture () {
     capabilities: { operations: ['load', 'unload', 'rfid_refresh'] },
     results: []
   }
-  const printer = Vue.observable({ box, box_api: api })
+  const printer = Vue.observable({
+    box,
+    box_api: api,
+    filament_catalog: undefined as { presets: Record<string, CfsMaterialPreset> } | undefined
+  })
   const card = new CfsCard({
     beforeCreate () {
       Object.assign(this, {
@@ -77,7 +83,8 @@ function fixture () {
         $typedGetters: {
           'socket/getIsReady': true,
           'printer/getKlippyReady': true,
-          'printer/getPrinterState': 'standby'
+          'printer/getPrinterState': 'standby',
+          'printer/getPrinterSettings': { extruder: { min_extrude_temp: 170, max_temp: 300 } }
         }
       })
     }
@@ -136,6 +143,39 @@ describe('K2 Unlocked CFS card', () => {
     api.topology = 'reconnected'
     await card.submit('load')
     expect(emit).not.toHaveBeenCalled()
+    card.$destroy()
+  })
+
+  it('uses the catalog in the existing picker and saves its temperature on the external spool', async () => {
+    const { card, printer, api } = fixture()
+    expect(card.filteredMaterials.map(preset => preset.material)).toEqual(['ABS', 'ASA', 'PETG', 'PLA'])
+    api.capabilities.profile_write = ['target_temp']
+    printer.filament_catalog = {
+      presets: {
+        'rfid-01001': { material: 'PLA', name: 'Hyper PLA', brand: 'Creality', target_temp: 215 },
+        'rfid-00017': { material: 'PPS', name: 'Generic PPS', target_temp: 335 }
+      }
+    }
+    const emit = vi.spyOn(SocketActions, 'cfsProfile').mockResolvedValue({
+      ok: true,
+      slot: 'external',
+      topology: 'four-boxes',
+      revision: 'revision-1',
+      profile: { material: '', color: 'E0FF23', brand: '', name: '' }
+    })
+    await card.openProfile(16)
+    expect(card.filteredMaterials.map(preset => preset.name)).toEqual(['Hyper PLA'])
+    card.chooseMaterial(card.filteredMaterials[0])
+    await card.saveProfile()
+    expect(emit).toHaveBeenLastCalledWith({
+      request: {
+        api_version: 1,
+        slot: 'external',
+        topology: 'four-boxes',
+        if_revision: 'revision-1',
+        changes: { material: 'PLA', color: 'E0FF23', name: 'Hyper PLA', brand: 'Creality', target_temp: 215 }
+      }
+    })
     card.$destroy()
   })
 
