@@ -3,6 +3,10 @@ name: Build (Reusable)
 on:
   workflow_call:
     inputs:
+      run-build:
+        description: Run application checks and build assets
+        type: boolean
+        default: true
       release-version:
         type: string
         default: ''
@@ -11,6 +15,7 @@ permissions: {}
 
 jobs:
   build:
+    if: inputs.run-build
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
