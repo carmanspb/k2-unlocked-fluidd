@@ -10,7 +10,7 @@ Read before touching `.github/` or `tools/bundle-size.mjs`.
   `test:unit` → `build`. The three middle checks carry `if: ${{ !cancelled() }}` so one run reports
   all four; `build` and the artifact upload deliberately don't
 - `_build.yml`, `_publish-docker.yml`, `_publish-web.yml` are `workflow_call` workflows, called by
-  `ci.yml` (PRs, `develop`/`master` pushes) and `release.yml` (`v*` tags). A calling job's
+  `ci.yml` (PRs, `develop`/`main`/`master` pushes) and `release.yml` (`v*` tags). A calling job's
   `permissions:` is a **ceiling** on the called workflow's token — every calling job needs its own
   block. Secrets can't cross via `with:`; `_publish-web.yml` uses `on.workflow_call.secrets`
 - Bundle-size report: `tools/bundle-size.mjs` (zero-dependency) diffs gzip sizes against the
