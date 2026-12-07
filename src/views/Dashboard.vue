@@ -39,6 +39,7 @@ import AfcCard from '@/components/widgets/afc/AfcCard.vue'
 import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
 import BedMeshCard from '@/components/widgets/bedmesh/BedMeshCard.vue'
 import CameraCard from '@/components/widgets/camera/CameraCard.vue'
+import CfsCard from '@/components/widgets/cfs/CfsCard.vue'
 import ConsoleCard from '@/components/widgets/console/ConsoleCard.vue'
 import GcodePreviewCard from '@/components/widgets/gcode-preview/GcodePreviewCard.vue'
 import JobQueueCard from '@/components/widgets/job-queue/JobQueueCard.vue'
@@ -67,6 +68,7 @@ import type { LayoutConfig, LayoutContainer } from '@/store/layout/types'
     CameraCard,
     PrinterLimitsCard,
     RetractCard,
+    CfsCard,
     ConsoleCard,
     OutputsCard,
     BedMeshCard,
@@ -237,6 +239,10 @@ export default class Dashboard extends Mixins(StateMixin) {
     if (item.id === 'sensors-card' && !this.hasSensors) return true
     if (item.id === 'temperature-card' && !this.hasHeatersOrTemperatureSensors) return true
     if (item.id === 'afc-card' && !this.supportsAfc) return true
+    if (item.id === 'cfs-card') {
+      const printer = this.$typedState.printer.printer
+      if (printer.box == null || printer.box_api?.api_version !== 1) return true
+    }
 
     // Otherwise return the opposite of whatever the enabled state is.
     return !item.enabled
