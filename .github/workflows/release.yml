@@ -1,103 +1,54 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
-
-concurrency:
-  group: release-${{ github.ref }}
+    inputs:
+      version:
+        description: Reviewed release tag (vX.Y.Z)
+        type: string
+        required: true
 
 permissions: {}
 
 jobs:
   build:
-    name: Build
-    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
     uses: ./.github/workflows/_build.yml
-    permissions:
-      contents: read
 
-  publish-docker:
-    name: Publish
-    needs: build
-    uses: ./.github/workflows/_publish-docker.yml
-    permissions:
-      id-token: write
-      contents: read
-      attestations: write
-      packages: write
-      artifact-metadata: write
-
-  release:
-    name: Release
+  package:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
-      id-token: write
-      contents: write
-      attestations: write
-      artifact-metadata: write
+      contents: read
     steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Download fluidd dist
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v7
         with:
           name: fluidd-${{ github.sha }}
-          path: ./dist
-
-      - name: Create Artifact
+          path: payload/dist
+      - name: Assemble component payload
         run: |
-          cd ./dist
-          zip -r ../fluidd.zip ./
-
-      - name: Attest fluidd.zip
-        uses: actions/attest-build-provenance@v4
+          mkdir release-assets
+          cp packaging/config.json payload/dist/config.json
+          (cd payload/dist && zip -qr ../../release-assets/fluidd.zip .)
+          mv payload/dist/config.json payload/config.json
+          cp LICENSE payload/
+          tar -C payload -czf release-assets/k2-unlocked-fluidd.tar.gz .
+      - uses: actions/upload-artifact@v7
         with:
-          subject-path: ./fluidd.zip
+          name: component-release
+          path: release-assets
 
-      - name: Get version from tag
-        id: tag_name
-        run: |
-          echo "current_version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
-
-      - name: Read ChangeLog
-        uses: mindsers/changelog-reader-action@1faaf50aa09d5793d9a100819973df801febfb31 # v2.4.0
-        id: changelog
-        with:
-          validation_depth: 1
-          version: ${{ steps.tag_name.outputs.current_version }}
-          path: ./CHANGELOG.md
-
-      - name: Create Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          name: ${{ steps.tag_name.outputs.current_version }}
-          body: ${{ steps.changelog.outputs.changes }}
-          files: ./fluidd.zip
-          draft: false
-          prerelease: ${{ contains(github.ref_name, '-rc') }}
-
-  publish-web:
-    name: Deploy to Host
-    needs: build
-    if: ${{ github.repository == 'fluidd-core/fluidd' }}
-    uses: ./.github/workflows/_publish-web.yml
-    secrets:
-      bucket: ${{ secrets.S3_BUCKET_NAME }}
-      distribution-id: ${{ secrets.CF_DISTRIBUTION_ID }}
-      aws-role: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE }}
+  publish:
+    needs: package
     permissions:
-      id-token: write
-      contents: read
+      contents: write
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/publish-component-release.yml@main
+    with:
+      version: ${{ inputs.version }}
+      base-branch: master
+      architecture: noarch
