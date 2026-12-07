@@ -7,10 +7,6 @@ on:
       - master
       - main
   pull_request:
-    branches:
-      - develop
-      - master
-      - main
   merge_group:
   workflow_dispatch:
 
