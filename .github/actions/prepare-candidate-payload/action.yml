@@ -1,0 +1,44 @@
+name: Build component candidate payload
+description: Assemble the existing component payload without publishing a release
+inputs:
+  version:
+    description: Selected release tag
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm and Node
+      uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+      with:
+        install: false
+        cache: true
+    - name: Install dependencies
+      run: |
+        pnpm i --frozen-lockfile
+      shell: bash
+    - name: Build
+      env:
+        RELEASE_TAG: ${{ inputs.version }}
+      run: |
+        if [[ -n "$RELEASE_TAG" ]]; then
+          node -e '
+            const fs = require("node:fs");
+            const tag = process.env.RELEASE_TAG;
+            if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag)) throw Error("Invalid release tag");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = tag.slice(1);
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+        fi
+        pnpm run build
+      shell: bash
+    - name: Assemble component payload
+      run: |
+        mkdir -p payload/dist release-assets
+        cp -a dist/. payload/dist/
+        cp packaging/config.json payload/dist/config.json
+        (cd payload/dist && zip -qr ../../release-assets/fluidd.zip .)
+        mv payload/dist/config.json payload/config.json
+        cp LICENSE payload/
+        tar -C payload -czf release-assets/k2-unlocked-fluidd.tar.gz .
+      shell: bash
