@@ -36,10 +36,11 @@ jobs:
 
   build:
     needs: changes
+    if: always() && !cancelled()
     name: Build
     uses: ./.github/workflows/_build.yml
     with:
-      run-build: ${{ needs.changes.outputs.build == 'true' }}
+      run-build: ${{ needs.changes.result != 'success' || needs.changes.outputs.build == 'true' }}
     permissions:
       contents: read
 
