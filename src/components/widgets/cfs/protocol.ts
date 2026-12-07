@@ -1,0 +1,101 @@
+export interface CfsSlot {
+  index: number
+  present: boolean
+  loaded: boolean
+  material: string
+  color: string
+  name: string
+  external: boolean
+  rfid_percent?: number | null
+}
+
+export interface CfsBox {
+  address: number
+  online: boolean
+  slots: number[]
+  temp_c: number | null
+  humidity_pct: number | null
+  fault: { title: string; message: string } | null
+}
+
+export interface CfsPrinterStatus {
+  data_ready: boolean
+  loaded_slot: number | null
+  boxes: CfsBox[]
+  materials?: Record<string, { target_temp: number | null }>
+  slots: CfsSlot[]
+  recovery: { blocked: boolean; reason: string | null }
+  operation: { state: string; message: string | null } | null
+}
+
+export type CfsAction = 'load' | 'unload' | 'rfid_refresh'
+
+export interface CfsOperation {
+  request_id: string
+  request: { operation: CfsAction }
+  state: string
+  terminal: boolean
+  cancel_requested: boolean
+  uncertain: boolean
+  progress: { message: string | null } | null
+  error: { code: string; message: string } | null
+}
+
+export interface CfsApiStatus {
+  api_version: number
+  session_id: string
+  next_request_id: string
+  topology: string
+  backend_ready: boolean
+  active_request_id: string | null
+  capabilities: { operations: CfsAction[]; profile_write?: string[] }
+  results: CfsOperation[]
+}
+
+export interface CfsRequestIdentity {
+  api_version: 1
+  request_id: string
+}
+
+export type CfsResponse =
+  | { ok: true; api_version: 1; operation: CfsOperation }
+  | { ok: false; api_version: 1; error: { code: string; message: string } }
+
+export interface CfsMaterialPreset {
+  material: string
+  name: string
+  brand?: string
+  target_temp?: number | null
+}
+
+export interface CfsProfileValues {
+  material: string
+  color: string
+  brand: string
+  name: string
+  target_temp?: number | null
+}
+
+export interface CfsProfile {
+  slot: number | 'external'
+  topology: string
+  revision: string
+  profile: CfsProfileValues & { target_temperature?: number | null }
+}
+
+export type CfsProfileRequest = { api_version: 1; slot: number | 'external' } & (
+  | { changes?: never }
+  | { topology: string; if_revision: string; changes: CfsProfileValues }
+)
+export type CfsProfileResponse = ({ ok: true } & CfsProfile) | Extract<CfsResponse, { ok: false }>
+export type CfsSubmitRequest = CfsRequestIdentity & {
+  topology: string
+  operation: CfsAction
+  slot: number | 'external'
+}
+
+export function spoolColor(color?: string) {
+  if (!color || !/^#?[a-f\d]{6}$/i.test(color)) return undefined
+
+  return '#' + color.replace(/^#/, '')
+}
