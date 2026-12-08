@@ -42,8 +42,6 @@ runs:
         cp -a dist/. payload/dist/
         cp packaging/config.json payload/dist/config.json
         : "${SOURCE_DATE_EPOCH:?Expected the selected source timestamp}"
-        find payload -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
-        (cd payload/dist && find . -type f -print | LC_ALL=C sort | zip -X -q ../../release-assets/fluidd.zip -@)
         mv payload/dist/config.json payload/config.json
         cp LICENSE payload/
         tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
