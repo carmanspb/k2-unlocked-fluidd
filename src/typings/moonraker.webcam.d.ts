@@ -34,6 +34,7 @@ declare namespace Moonraker.Webcam {
     | 'mjpegstreamer'
     | 'mjpegstreamer-adaptive'
     | 'html-video'
+    | 'ipstream' // Legacy Moonraker camera entries
     | 'iframe'
     | 'hlsstream'
     | 'webrtc-camerastreamer'
