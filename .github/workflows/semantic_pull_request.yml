@@ -41,8 +41,5 @@ jobs:
             types
             i18n
           requireScope: false
-          ignoreLabels: |
-            bot
-            ignore-semantic-pull-request
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

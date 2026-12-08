@@ -23,7 +23,19 @@ jobs:
         with:
           egress-policy: audit
 
+      - name: Check bundle size report availability
+        id: report
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: context.payload.workflow_run.id, per_page: 100
+            });
+            core.setOutput('available', artifacts.some(artifact =>
+              artifact.name === 'bundle-size-report' && !artifact.expired));
+
       - name: Download bundle size report
+        if: steps.report.outputs.available == 'true'
         uses: actions/download-artifact@v8
         with:
           name: bundle-size-report
@@ -32,11 +44,13 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Read PR number
+        if: steps.report.outputs.available == 'true'
         id: pr
         run: |
           echo "number=$(cat ./report/pr-number.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Comment on PR
+        if: steps.report.outputs.available == 'true'
         uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
         with:
           number_force: ${{ steps.pr.outputs.number }}
