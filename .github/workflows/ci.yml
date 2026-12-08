@@ -45,7 +45,7 @@ jobs:
   publish-docker:
     name: Publish
     needs: [changes, build]
-    if: ${{ needs.changes.outputs.build == 'true' && github.event_name != 'pull_request' }}
+    if: ${{ github.repository == 'fluidd-core/fluidd' && needs.changes.outputs.build == 'true' && github.event_name != 'pull_request' }}
     uses: ./.github/workflows/_publish-docker.yml
     permissions:
       id-token: write

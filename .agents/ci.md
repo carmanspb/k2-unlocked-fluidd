@@ -9,10 +9,12 @@ Read before touching `.github/` or `tools/bundle-size.mjs`.
 - Pipeline: `pnpm i --frozen-lockfile` → `lint --no-fix` → `format --check` → `type-check` →
   `test:unit` → `build`. The three middle checks carry `if: ${{ !cancelled() }}` so one run reports
   all four; `build` and the artifact upload deliberately don't
-- `_build.yml`, `_publish-docker.yml`, `_publish-web.yml` are `workflow_call` workflows, called by
-  `ci.yml` (PRs, `develop`/`main`/`master` pushes) and `release.yml` (`v*` tags). A calling job's
-  `permissions:` is a **ceiling** on the called workflow's token — every calling job needs its own
-  block. Secrets can't cross via `with:`; `_publish-web.yml` uses `on.workflow_call.secrets`
+- `_build.yml`, `_publish-docker.yml`, and `_publish-web.yml` are `workflow_call` workflows.
+  `ci.yml` runs application checks on PRs and `develop`/`main`/`master` pushes.
+  Docker and web publication helpers run only in `fluidd-core/fluidd`; K2 Unlocked
+  publishes prepared component artifacts through the coordinated release workflow.
+  A calling job's `permissions:` is a ceiling on the called workflow's token, so
+  each caller needs its own block. Secrets use `on.workflow_call.secrets`.
 - Bundle-size report: `tools/bundle-size.mjs` (zero-dependency) diffs gzip sizes against the
   merge-base; `pr-comment.yml` posts it. It's a separate `workflow_run` workflow because building
   PR code can't hold a write token; it reads only an artifact and takes the PR number from

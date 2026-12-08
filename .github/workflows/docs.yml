@@ -64,13 +64,13 @@ jobs:
         working-directory: docs
 
       - uses: actions/upload-pages-artifact@v5
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' && (github.repository == 'fluidd-core/fluidd' || github.event_name == 'workflow_dispatch') }}
         with:
           path: docs/site
 
   deploy:
     needs: build
-    if: ${{ github.ref == 'refs/heads/master' }}
+    if: ${{ github.ref == 'refs/heads/master' && (github.repository == 'fluidd-core/fluidd' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
