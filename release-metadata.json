@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "repository": "carmanspb/k2-unlocked-fluidd",
+  "release_tag": "v1.38.1-alpha.1",
+  "starting_tag": "",
+  "commit": "2c773d64641e563a7be16018a363471dc0b78a7a",
+  "requires": []
+}

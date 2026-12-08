@@ -2,11 +2,20 @@ name: Build (Reusable)
 
 on:
   workflow_call:
+    inputs:
+      run-build:
+        description: Run application checks and build assets
+        type: boolean
+        default: true
+      release-version:
+        type: string
+        default: ''
 
 permissions: {}
 
 jobs:
   build:
+    if: inputs.run-build
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -50,7 +59,19 @@ jobs:
           pnpm run test:unit
 
       - name: Build
+        env:
+          RELEASE_TAG: ${{ inputs.release-version }}
         run: |
+          if [[ -n "$RELEASE_TAG" ]]; then
+            node -e '
+              const fs = require("node:fs");
+              const tag = process.env.RELEASE_TAG;
+              if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag)) throw Error("Invalid release tag");
+              const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+              pkg.version = tag.slice(1);
+              fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+            '
+          fi
           pnpm run build
 
       - name: Upload dist
@@ -58,4 +79,5 @@ jobs:
         with:
           name: fluidd-${{ github.sha }}
           path: ./dist
+          include-hidden-files: true
           retention-days: 7

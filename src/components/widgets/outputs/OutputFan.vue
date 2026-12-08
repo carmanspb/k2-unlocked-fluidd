@@ -80,7 +80,9 @@ export default class OutputFan extends Mixins(StateMixin, BrowserMixin) {
   }
 
   get rpm() {
-    return this.fan.rpm ? this.fan.rpm.toFixed() + ' rpm' : undefined
+    const rpm = this.fan.rpm
+    if (!this.fan.controllable && this.value === 0) return undefined
+    return rpm ? rpm.toFixed() + ' rpm' : undefined
   }
 
   get customRules() {
