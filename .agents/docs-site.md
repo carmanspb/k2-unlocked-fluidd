@@ -22,9 +22,8 @@ Read before touching anything under `docs/`.
 - Commands: install `cd docs && python3 -m venv .venv && source .venv/bin/activate && pip install -r
   requirements.txt`; build `zensical build --clean --strict` (warnings, incl. broken links, fail);
   serve `pnpm run serve:docs` (localhost:8000)
-- CI (`docs.yml`) builds and lints on PRs and `master`/`develop` pushes. K2 fork
-  Pages publication requires manual dispatch on `main`; upstream Fluidd retains
-  automatic `master` publication.
+- CI (`docs.yml`) builds and lints on PRs and `main`/`develop` pushes.
+  The K2 fork does not deploy documentation to GitHub Pages.
   markdownlint runs via `pnpm dlx` since `npx` can't run in this repo
 
 ## Writing

@@ -3,6 +3,10 @@ import type { MutationTree } from 'vuex'
 import { createState } from './state'
 import type { WebcamsState } from './types'
 
+// Moonraker may still return cameras saved before Fluidd renamed the service.
+const normalizeWebcam = (webcam: Moonraker.Webcam.Entry): Moonraker.Webcam.Entry =>
+  webcam.service === 'ipstream' ? { ...webcam, service: 'html-video' } : webcam
+
 export const mutations = {
   setReset(state) {
     Object.assign(state, createState())
@@ -13,16 +17,16 @@ export const mutations = {
   },
 
   setWebcamsList(state, payload: Moonraker.Webcam.ListResponse) {
-    state.webcams = payload.webcams || []
+    state.webcams = (payload.webcams || []).map(normalizeWebcam)
   },
 
   setUpdateWebcam(state, payload: Moonraker.Webcam.Entry) {
     const index = state.webcams.findIndex(webcam => webcam.uid === payload.uid)
 
     if (index >= 0) {
-      Vue.set(state.webcams, index, payload)
+      Vue.set(state.webcams, index, normalizeWebcam(payload))
     } else {
-      state.webcams.push(payload)
+      state.webcams.push(normalizeWebcam(payload))
     }
   },
 

@@ -33,7 +33,8 @@ declare namespace Moonraker.Webcam {
   export type Service =
     | 'mjpegstreamer'
     | 'mjpegstreamer-adaptive'
-    | 'ipstream'
+    | 'html-video'
+    | 'ipstream' // Legacy Moonraker camera entries
     | 'iframe'
     | 'hlsstream'
     | 'webrtc-camerastreamer'
