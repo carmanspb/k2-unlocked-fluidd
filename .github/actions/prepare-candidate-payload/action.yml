@@ -1,0 +1,51 @@
+name: Build component candidate payload
+description: Assemble the existing component payload without publishing a release
+inputs:
+  version:
+    description: Selected release tag
+    required: true
+  package-version:
+    description: Numeric package version, separate from the exact release tag
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm and Node
+      uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+      with:
+        install: false
+        cache: true
+    - name: Install dependencies
+      run: |
+        pnpm i --frozen-lockfile
+      shell: bash
+    - name: Build
+      env:
+        RELEASE_TAG: ${{ inputs.version }}
+        PACKAGE_VERSION: ${{ inputs.package-version }}
+      run: |
+        if [[ -n "$RELEASE_TAG" ]]; then
+          node -e '
+            const fs = require("node:fs");
+            const version = process.env.PACKAGE_VERSION || process.env.RELEASE_TAG.replace(/^v/, "");
+            if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) throw Error("Invalid package version");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = version;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+        fi
+        pnpm run build
+      shell: bash
+    - name: Assemble component payload
+      run: |
+        mkdir -p payload/dist release-assets
+        cp -a dist/. payload/dist/
+        cp packaging/config.json payload/dist/config.json
+        : "${SOURCE_DATE_EPOCH:?Expected the selected source timestamp}"
+        find payload -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+        (cd payload/dist && find . -type f -print | LC_ALL=C sort | zip -X -q ../../release-assets/fluidd.zip -@)
+        mv payload/dist/config.json payload/config.json
+        cp LICENSE payload/
+        tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
+          -C payload -cf - . | gzip -n > release-assets/k2-unlocked-fluidd.tar.gz
+      shell: bash

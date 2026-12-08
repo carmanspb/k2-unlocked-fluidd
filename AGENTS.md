@@ -192,10 +192,10 @@ pnpm run test           # Vitest unit tests
 - **Conventional commits** required: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `types`, `i18n`
 - **Commit subject max 50 characters** — hard-enforced by `.husky/commit-msg` hook
 - **Signed-off-by** line required on all commits (use `git commit -s`): `Signed-off-by: Your Name <your@email>`
-- **PR titles for K2 Unlocked features** follow the [K2 Unlocked PR title rules](https://github.com/carmanspb/k2-unlocked/blob/develop/.agents/pr-writing.md#title). Use a plain-language title that starts with a past-tense verb.
+- **PR titles for K2 Unlocked features** follow the [K2 Unlocked PR title rules](https://github.com/carmanspb/k2-unlocked/blob/develop/.agents/pr-writing.md#title). Use a Conventional Commit title that describes the verified outcome.
 - **Other PR titles** follow Conventional Commits (scope optional).
 - **PR branches** must be off a branch other than `develop` or `master`
-- **Clean develop** preferred: squash and rebase feature branches prior to merge
+- **K2 release branches**: target `develop` for changes; promote `develop` to `main` with a merge commit. Preserve conventional commit signals and upstream history.
 - **CHANGELOG visibility**: only `feat`, `fix`, `perf`, `refactor` appear in `CHANGELOG.md` (configured in `.versionrc.json`)
 - CI pipeline, reusable workflows, bundle-size report: see `.agents/ci.md`
 
