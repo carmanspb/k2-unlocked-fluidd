@@ -124,17 +124,10 @@
             :headers="headers"
             :item="item"
             :is-selected="isSelected"
+            :select="select"
+            single-select
             @click.prevent="select(!isSelected)"
           >
-            <template #[`item.data-table-select`]>
-              <v-simple-checkbox
-                :value="isSelected"
-                on-icon="$radioOn"
-                off-icon="$radioOff"
-                @click.stop="select(!isSelected)"
-              />
-            </template>
-
             <template #[`item.filament_name`]>
               <div class="d-flex my-1">
                 <v-progress-circular
@@ -338,6 +331,7 @@ import type { AppFileWithMeta } from '@/store/files/types'
 import type { Spool } from '@/store/spoolman/types'
 import type { AppDataTableHeader } from '@/types'
 import getFilePaths from '@/util/get-file-paths'
+import { isMoonrakerNotFoundError } from '@/util/is-socket-error'
 
 type SpoolWithAfcLoadedLane = Spool & {
   afc_loaded_lane?: string
@@ -375,7 +369,9 @@ export default class SpoolSelectionDialog extends Mixins(StateMixin, BrowserMixi
       }
 
       if (this.currentFileName && this.currentFile == null) {
-        SocketActions.serverFilesMetadata(this.currentFileName)
+        SocketActions.serverFilesMetadata(this.currentFileName, {
+          suppressError: isMoonrakerNotFoundError
+        })
       }
 
       if (this.hasDeviceCamera && this.preferDeviceCamera) {
