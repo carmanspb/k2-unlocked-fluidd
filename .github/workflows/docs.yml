@@ -1,9 +1,8 @@
-name: Deploy Docs
+name: CI - Validate docs
 
 on:
   push:
     branches:
-      - master
       - develop
       - main
     paths:
@@ -11,7 +10,6 @@ on:
       - '.github/workflows/docs.yml'
   pull_request:
     branches:
-      - master
       - develop
       - main
     paths:
@@ -64,29 +62,3 @@ jobs:
       - name: Build docs
         run: zensical build --clean --strict
         working-directory: docs
-
-      - uses: actions/upload-pages-artifact@v5
-        if: ${{ github.event_name != 'pull_request' && (github.repository == 'fluidd-core/fluidd' || github.event_name == 'workflow_dispatch') }}
-        with:
-          path: docs/site
-
-  deploy:
-    needs: build
-    if: ${{ (github.repository == 'fluidd-core/fluidd' && github.ref == 'refs/heads/master') || (github.repository != 'fluidd-core/fluidd' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-      contents: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-
-      - id: deployment
-        uses: actions/deploy-pages@v5
