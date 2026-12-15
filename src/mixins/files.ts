@@ -298,6 +298,8 @@ export default class FilesMixin extends Vue {
       andPrint = false
     }
 
+    const uploaded: string[] = []
+
     // Async uploads cause issues in moonraker / klipper.
     // So instead, upload sequentially waiting for moonraker to finish
     // processing of each file.
@@ -307,17 +309,26 @@ export default class FilesMixin extends Vue {
       const fileState = currentUploads.find(u => u.uid === fileUpload.uid)
 
       if (fileState && !fileState?.cancelled) {
-        await this.uploadFile(
+        const response = await this.uploadFile(
           fileUpload.fileObject,
           fileUpload.fullPath,
           root,
           andPrint,
           fileUpload.uid
         )
+        if (response) {
+          uploaded.push(
+            fileUpload.fullPath
+              ? `${fileUpload.fullPath}/${fileUpload.fileObject.name}`
+              : fileUpload.fileObject.name
+          )
+        }
       } else {
         this.$typedDispatch('files/removeFileUpload', fileUpload.uid)
       }
     }
+
+    return uploaded
   }
 
   async serverFilesGet<T = unknown>(

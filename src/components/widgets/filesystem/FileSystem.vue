@@ -156,6 +156,7 @@ import type {
   MoonrakerPathContent
 } from '@/store/files/types'
 import type { AppDataTableHeader, FileWithPath } from '@/types'
+import { openCfsPrintDialog } from '@/util/cfs-print-dialog'
 import {
   getFileDataTransferDataFromDataTransfer,
   hasFileDataTransferTypeInDataTransfer,
@@ -956,6 +957,11 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
 
     const filename = file.path ? `${file.path}/${file.filename}` : file.filename
 
+    if (this.$typedState.printer.printer.box?.boxes.length) {
+      openCfsPrintDialog(filename)
+      return
+    }
+
     // AFC check — show lane mapping dialog when AFC is installed. If metadata
     // is not yet loaded we open the dialog anyway (it will fetch on open);
     // if metadata is loaded, this panel should show for both single-color
@@ -1168,7 +1174,15 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
 
     this.$typedDispatch('wait/addWait', wait)
 
-    await this.uploadFiles(files, this.visiblePath, this.currentRoot, print)
+    const mapCfs =
+      print && this.currentRoot === 'gcodes' && !!this.$typedState.printer.printer.box?.boxes.length
+    const uploaded = await this.uploadFiles(
+      files,
+      this.visiblePath,
+      this.currentRoot,
+      print && !mapCfs
+    )
+    if (mapCfs && uploaded.length === 1) openCfsPrintDialog(uploaded[0])
 
     this.$typedDispatch('wait/removeWait', wait)
   }

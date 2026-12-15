@@ -91,6 +91,7 @@
         <screws-tilt-adjust-dialog />
         <mmu-edit-ttg-map-dialog />
         <afc-print-start-dialog />
+        <cfs-print-dialog />
       </template>
     </v-main>
 
@@ -123,6 +124,7 @@ import type { FlashMessage } from '@/types'
 import { eventTargetIsContentEditable, keyboardEventToKeyboardShortcut } from '@/util/event-helpers'
 import { getFilesFromDataTransfer, hasFilesInDataTransfer } from '@/util/file-system-entry'
 import AfcPrintStartDialog from './components/widgets/afc/dialogs/AfcPrintStartDialog.vue'
+import CfsPrintDialog from './components/widgets/cfs/CfsPrintDialog.vue'
 import MmuEditTtgMapDialog from './components/widgets/mmu/MmuEditTtgMapDialog.vue'
 
 @Component<App>({
@@ -140,7 +142,8 @@ import MmuEditTtgMapDialog from './components/widgets/mmu/MmuEditTtgMapDialog.vu
     ActionCommandPromptDialog,
     KeyboardShortcutsDialog,
     MmuEditTtgMapDialog,
-    AfcPrintStartDialog
+    AfcPrintStartDialog,
+    CfsPrintDialog
   }
 })
 export default class App extends Mixins(StateMixin, FilesMixin, BrowserMixin) {
