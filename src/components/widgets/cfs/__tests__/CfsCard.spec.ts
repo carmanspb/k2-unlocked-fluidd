@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import Vue, { type VueConstructor } from 'vue'
-import type { CfsApiStatus, CfsMaterialPreset, CfsPrinterStatus } from '../protocol'
+import type { CfsApiStatus, CfsMaterialPreset, CfsOperation, CfsPrinterStatus } from '../protocol'
 
 // Load the Vue SFC in Vite's runtime. The Node-only test TS project does not
 // include Fluidd's Vue instance augmentations or the browser worker types.
@@ -29,6 +29,9 @@ interface CfsCardInstance extends Vue {
   profilePage: 'details' | 'material' | 'color'
   profile: { readOnly: boolean } | null
   selectedIndex: number | null
+  operation: CfsOperation | null
+  error: string
+  dismissOperation(): void
   select(index: number): void
   selectUnit(address: number): void
   submit(action: 'load' | 'unload' | 'rfid_refresh', index?: number): Promise<void>
@@ -104,6 +107,51 @@ describe('K2 Unlocked CFS card', () => {
     api.api_version = 2
     expect(card.supportsCfs).toBe(false)
     card.$destroy()
+  })
+
+  it('expires completed notices after five seconds and errors after thirty', async () => {
+    vi.useFakeTimers()
+    const { card, api } = fixture()
+    try {
+      const operation: CfsOperation = {
+        request_id: 'test:1',
+        request: { operation: 'unload' },
+        state: 'succeeded',
+        terminal: true,
+        cancel_requested: false,
+        uncertain: false,
+        progress: null,
+        error: null
+      }
+      api.results.push(operation)
+      await Vue.nextTick()
+      expect(card.operation?.state).toBe('succeeded')
+      vi.advanceTimersByTime(4_999)
+      expect(card.operation).not.toBeNull()
+      vi.advanceTimersByTime(1)
+      expect(card.operation).toBeNull()
+
+      api.results.push({
+        ...operation,
+        request_id: 'test:2',
+        state: 'failed',
+        error: { code: 'test', message: 'Failed' }
+      })
+      await Vue.nextTick()
+      expect(card.operation?.state).toBe('failed')
+      vi.advanceTimersByTime(29_999)
+      expect(card.operation).not.toBeNull()
+      vi.advanceTimersByTime(1)
+      expect(card.operation).toBeNull()
+
+      card.error = 'Local error'
+      await Vue.nextTick()
+      vi.advanceTimersByTime(30_000)
+      expect(card.error).toBe('')
+    } finally {
+      card.$destroy()
+      vi.useRealTimers()
+    }
   })
 
   it('refreshes the actual slot in box four without changing the selected source', async () => {
