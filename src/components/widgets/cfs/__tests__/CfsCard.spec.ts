@@ -97,10 +97,10 @@ function fixture() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('K2 Unlocked CFS card', () => {
-  it('requires API v1 and gives the spool holder priority by default', () => {
+  it('requires API v1 and starts without a selected spool', () => {
     const { card, api } = fixture()
     expect(card.supportsCfs).toBe(true)
-    expect(card.selectedIndex).toBe(16)
+    expect(card.selectedIndex).toBeNull()
     api.api_version = 2
     expect(card.supportsCfs).toBe(false)
     card.$destroy()
@@ -125,7 +125,7 @@ describe('K2 Unlocked CFS card', () => {
         slot: 15
       }
     })
-    expect(card.selectedIndex).toBe(16)
+    expect(card.selectedIndex).toBeNull()
     expect(card.slotColor(15, true)).toBe('#E0FF23')
     expect(card.slotColor(15, false)).toBeUndefined()
     expect(card.isLoaded(15)).toBe(true)
