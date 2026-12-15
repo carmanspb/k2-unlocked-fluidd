@@ -157,6 +157,7 @@ import type {
 } from '@/store/files/types'
 import type { AppDataTableHeader, FileWithPath } from '@/types'
 import { openCfsPrintDialog } from '@/util/cfs-print-dialog'
+import { hasCfsPrintSources } from '@/util/cfs-print-map'
 import {
   getFileDataTransferDataFromDataTransfer,
   hasFileDataTransferTypeInDataTransfer,
@@ -957,7 +958,7 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
 
     const filename = file.path ? `${file.path}/${file.filename}` : file.filename
 
-    if (this.$typedState.printer.printer.box?.boxes.length) {
+    if (hasCfsPrintSources(this.$typedState.printer.printer.box)) {
       openCfsPrintDialog(filename)
       return
     }
@@ -1175,7 +1176,9 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
     this.$typedDispatch('wait/addWait', wait)
 
     const mapCfs =
-      print && this.currentRoot === 'gcodes' && !!this.$typedState.printer.printer.box?.boxes.length
+      print &&
+      this.currentRoot === 'gcodes' &&
+      hasCfsPrintSources(this.$typedState.printer.printer.box)
     const uploaded = await this.uploadFiles(
       files,
       this.visiblePath,

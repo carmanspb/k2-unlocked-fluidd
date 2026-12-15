@@ -69,6 +69,7 @@ import AfcMixin from '@/mixins/afc'
 import StateMixin from '@/mixins/state'
 import type { TimeEstimates } from '@/store/printer/types'
 import { openCfsPrintDialog } from '@/util/cfs-print-dialog'
+import { hasCfsPrintSources } from '@/util/cfs-print-map'
 import getFilePaths from '@/util/get-file-paths'
 import ReprintTab from './ReprintTab.vue'
 import StatusControls from './StatusControls.vue'
@@ -123,7 +124,7 @@ export default class PrinterStatusCard extends Mixins(StateMixin, AfcMixin) {
     const { rootPath, filename: filenameOnly } = getFilePaths(filename, 'gcodes')
     const fileWithMeta = this.$typedGetters['files/getFile'](rootPath, filenameOnly)
 
-    if (this.$typedState.printer.printer.box?.boxes.length) {
+    if (hasCfsPrintSources(this.$typedState.printer.printer.box)) {
       openCfsPrintDialog(filename)
       return
     }
