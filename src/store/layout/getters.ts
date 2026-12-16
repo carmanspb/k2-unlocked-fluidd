@@ -3,6 +3,7 @@ import type { GetterTree } from 'vuex'
 import vuetify from '@/plugins/vuetify'
 import type { AppUser } from '../auth/types'
 import type { RootState } from '../types'
+import { defaultDashboardLayout } from './state'
 import type { LayoutState, LayoutContainer, LayoutConfig } from './types'
 
 export const getters = {
@@ -31,7 +32,9 @@ export const getters = {
         return cloneDeep(state.layouts[name])
         // return { ...state.layouts[name] }
       } else if (name.startsWith('dashboard')) {
-        return cloneDeep(state.layouts.dashboard)
+        return /^dashboard-(?:xs|sm)-/.test(name)
+          ? defaultDashboardLayout(name, state.layouts.dashboard)
+          : cloneDeep(state.layouts.dashboard)
       }
     },
 
