@@ -29,7 +29,9 @@
         v-if="error"
         dense
         text
+        dismissible
         type="error"
+        @input="error = ''"
       >
         {{ error }}
       </v-alert>
@@ -37,7 +39,9 @@
         v-if="operation"
         dense
         text
+        :dismissible="operation.terminal"
         :type="operation.error || operation.uncertain ? 'warning' : 'info'"
+        @input="dismissOperation"
       >
         {{ $t('app.cfs.Actions.' + operation.request.operation) }} ·
         {{ $t('app.cfs.States.' + operation.state) }}
@@ -578,6 +582,10 @@ export default class CfsCard extends Mixins(StateMixin) {
   pending = false
   lastOperation: CfsOperation | null = null
   error = ''
+  dismissedOperationId: string | null = null
+  operationTimer: number | null = null
+  errorTimer: number | null = null
+  scheduledOperation = ''
 
   get supportsCfs() {
     const printer = this.$typedState.printer.printer
@@ -597,6 +605,8 @@ export default class CfsCard extends Mixins(StateMixin) {
     this.selection = null
     this.unitAddress = null
     this.lastOperation = null
+    this.dismissedOperationId = null
+    this.clearOperationTimer()
     this.profile = null
     this.error = ''
   }
@@ -623,7 +633,7 @@ export default class CfsCard extends Mixins(StateMixin) {
   }
 
   get selectedIndex() {
-    if (!this.selection) return this.externalSlot?.index ?? null
+    if (!this.selection) return null
     if (this.selection.topology !== this.api.topology) return null
 
     const index = this.selection.index
@@ -638,7 +648,7 @@ export default class CfsCard extends Mixins(StateMixin) {
     return this.selectedIndex === null ? undefined : this.slotByIndex[this.selectedIndex]
   }
 
-  get operation() {
+  get latestOperation() {
     const id =
       this.api.active_request_id ?? this.api.results[this.api.results.length - 1]?.request_id
     if (this.lastOperation && this.lastOperation.request_id === this.api.next_request_id) {
@@ -646,6 +656,45 @@ export default class CfsCard extends Mixins(StateMixin) {
     }
 
     return this.api.results.find(operation => operation.request_id === id) ?? null
+  }
+
+  get operation() {
+    const operation = this.latestOperation
+    return operation?.request_id === this.dismissedOperationId ? null : operation
+  }
+
+  @Watch('latestOperation', { immediate: true })
+  onOperationChange(operation: CfsOperation | null) {
+    const key = operation
+      ? `${operation.request_id}:${operation.state}:${operation.terminal}:${operation.uncertain}:${operation.error?.code ?? ''}`
+      : ''
+    if (key === this.scheduledOperation) return
+    this.clearOperationTimer()
+    this.scheduledOperation = key
+    if (!operation?.terminal || operation.request_id === this.dismissedOperationId) return
+    const delay = operation.error || operation.uncertain ? 30_000 : 5_000
+    this.operationTimer = window.setTimeout(() => this.dismissOperation(), delay)
+  }
+
+  @Watch('error')
+  onErrorChange(error: string) {
+    if (this.errorTimer !== null) window.clearTimeout(this.errorTimer)
+    this.errorTimer = error ? window.setTimeout(() => (this.error = ''), 30_000) : null
+  }
+
+  dismissOperation() {
+    if (this.latestOperation) this.dismissedOperationId = this.latestOperation.request_id
+    this.clearOperationTimer()
+  }
+
+  clearOperationTimer() {
+    if (this.operationTimer !== null) window.clearTimeout(this.operationTimer)
+    this.operationTimer = null
+  }
+
+  beforeDestroy() {
+    this.clearOperationTimer()
+    if (this.errorTimer !== null) window.clearTimeout(this.errorTimer)
   }
 
   isFeeding(unit: CfsBox) {
