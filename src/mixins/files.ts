@@ -317,11 +317,7 @@ export default class FilesMixin extends Vue {
           fileUpload.uid
         )
         if (response) {
-          uploaded.push(
-            fileUpload.fullPath
-              ? `${fileUpload.fullPath}/${fileUpload.fileObject.name}`
-              : fileUpload.fileObject.name
-          )
+          uploaded.push(response.data.item.path)
         }
       } else {
         this.$typedDispatch('files/removeFileUpload', fileUpload.uid)
