@@ -68,6 +68,8 @@ import { SocketActions } from '@/api/socketActions'
 import AfcMixin from '@/mixins/afc'
 import StateMixin from '@/mixins/state'
 import type { TimeEstimates } from '@/store/printer/types'
+import { openCfsPrintDialog } from '@/util/cfs-print-dialog'
+import { hasCfsPrintSources } from '@/util/cfs-print-map'
 import getFilePaths from '@/util/get-file-paths'
 import ReprintTab from './ReprintTab.vue'
 import StatusControls from './StatusControls.vue'
@@ -121,6 +123,11 @@ export default class PrinterStatusCard extends Mixins(StateMixin, AfcMixin) {
   handlePrint(filename: string) {
     const { rootPath, filename: filenameOnly } = getFilePaths(filename, 'gcodes')
     const fileWithMeta = this.$typedGetters['files/getFile'](rootPath, filenameOnly)
+
+    if (hasCfsPrintSources(this.$typedState.printer.printer.box)) {
+      openCfsPrintDialog(filename)
+      return
+    }
 
     // AFC check — show lane mapping dialog when AFC is installed. If metadata
     // is not yet loaded we open the dialog anyway (it will fetch on open);
