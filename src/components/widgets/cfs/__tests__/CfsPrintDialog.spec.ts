@@ -40,20 +40,21 @@ function fixture() {
     box,
     box_api: { backend_ready: true, active_request_id: null }
   })
+  const getters = Vue.observable({
+    'printer/getKlippyReady': true,
+    'printer/getPrinterState': 'standby'
+  })
   const dialog = new CfsPrintDialog({
     beforeCreate() {
       Object.assign(this, {
         $typedState: { printer: { printer } },
-        $typedGetters: {
-          'printer/getKlippyReady': true,
-          'printer/getPrinterState': 'standby'
-        },
+        $typedGetters: getters,
         $t: (key: string) => key,
         $route: { name: 'home' }
       })
     }
   })
-  return { dialog, box }
+  return { dialog, box, getters }
 }
 
 describe('CFS print dialog', () => {
@@ -64,7 +65,7 @@ describe('CFS print dialog', () => {
       filament_weights: [5, 4]
     })
     const start = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue({})
-    const { dialog, box } = fixture()
+    const { dialog, box, getters } = fixture()
     try {
       cfsPrintDialog.filename = 'models/test.gcode'
       await Vue.nextTick()
@@ -73,6 +74,16 @@ describe('CFS print dialog', () => {
       expect(metadata).toHaveBeenCalledWith('models/test.gcode')
       expect(dialog.mapping).toEqual({ 0: 1, 1: 14 })
       expect(dialog.canStart).toBe(true)
+      getters['printer/getPrinterState'] = 'printing'
+      await Vue.nextTick()
+      expect(dialog.canStart).toBe(false)
+      await dialog.startPrint()
+      expect(start).not.toHaveBeenCalled()
+      getters['printer/getPrinterState'] = 'standby'
+      getters['printer/getKlippyReady'] = false
+      await Vue.nextTick()
+      expect(dialog.canStart).toBe(false)
+      getters['printer/getKlippyReady'] = true
       box.boxes[1].online = false
       await Vue.nextTick()
       expect(dialog.canStart).toBe(false)

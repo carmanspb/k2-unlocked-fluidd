@@ -139,6 +139,8 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
     const box = this.box
     return (
       !this.loading &&
+      this.klippyReady &&
+      !this.printerBusy &&
       !!box &&
       box.print_mapping_version === 1 &&
       box.operation?.state !== 'running' &&
