@@ -1,6 +1,7 @@
+import { cloneDeep } from 'lodash-es'
 import { v4 as uuidv4 } from 'uuid'
 import type { DiagnosticsCardConfig } from '@/store/diagnostics/types'
-import type { LayoutState } from './types'
+import type { LayoutContainer, LayoutState } from './types'
 
 export const createDiagnosticsCardState = (): DiagnosticsCardConfig => {
   return {
@@ -89,32 +90,75 @@ export const createState = (): LayoutState => {
       dashboard: {
         container1: [
           { id: 'printer-status-card', enabled: true, collapsed: false },
-          { id: 'spoolman-card', enabled: true, collapsed: false },
-          { id: 'mmu-card', enabled: true, collapsed: false },
-          { id: 'camera-card', enabled: true, collapsed: false },
-          { id: 'toolhead-card', enabled: true, collapsed: false },
-          { id: 'macros-card', enabled: true, collapsed: false },
+          { id: 'cfs-card', enabled: true, collapsed: false },
           { id: 'outputs-card', enabled: true, collapsed: false },
-          { id: 'runout-sensors-card', enabled: false, collapsed: false },
+          { id: 'camera-card', enabled: true, collapsed: false },
           { id: 'printer-limits-card', enabled: true, collapsed: false },
-          { id: 'retract-card', enabled: true, collapsed: false }
+          { id: 'toolhead-card', enabled: true, collapsed: false },
+          { id: 'spoolman-card', enabled: true, collapsed: false },
+          { id: 'mmu-card', enabled: false, collapsed: false },
+          { id: 'afc-card', enabled: false, collapsed: false }
         ],
         container2: [
           { id: 'temperature-card', enabled: true, collapsed: false },
-          { id: 'sensors-card', enabled: true, collapsed: false },
-          { id: 'console-card', enabled: true, collapsed: false },
-          { id: 'jobs-card', enabled: true, collapsed: false },
-          { id: 'job-queue-card', enabled: false, collapsed: false },
+          { id: 'macros-card', enabled: true, collapsed: false },
           { id: 'gcode-preview-card', enabled: true, collapsed: false },
+          { id: 'jobs-card', enabled: true, collapsed: false },
+          { id: 'sensors-card', enabled: true, collapsed: false },
+          { id: 'console-card', enabled: true, collapsed: true },
+          { id: 'job-queue-card', enabled: false, collapsed: false },
           { id: 'bed-mesh-card', enabled: false, collapsed: false },
           { id: 'beacon-card', enabled: false, collapsed: false },
-          { id: 'afc-card', enabled: true, collapsed: false },
-          { id: 'cfs-card', enabled: true, collapsed: false }
+          { id: 'runout-sensors-card', enabled: false, collapsed: false },
+          { id: 'retract-card', enabled: true, collapsed: false }
         ]
       },
       diagnostics: {
         container1: [createDiagnosticsCardState()]
       }
     }
+  }
+}
+
+const mobileOrder = [
+  'printer-status-card',
+  'camera-card',
+  'cfs-card',
+  'temperature-card',
+  'gcode-preview-card',
+  'jobs-card',
+  'toolhead-card',
+  'macros-card',
+  'outputs-card',
+  'printer-limits-card',
+  'sensors-card',
+  'console-card',
+  'spoolman-card',
+  'mmu-card',
+  'afc-card',
+  'job-queue-card',
+  'bed-mesh-card',
+  'beacon-card',
+  'runout-sensors-card',
+  'retract-card'
+]
+
+export function defaultDashboardLayout(
+  name: string,
+  dashboard: LayoutContainer = createState().layouts.dashboard
+): LayoutContainer {
+  if (!/^dashboard-(?:xs|sm)-/.test(name)) return cloneDeep(dashboard)
+
+  const cards = Object.values(dashboard).flat()
+  const byId = new Map(cards.map(card => [card.id, card]))
+  const orderedIds = [
+    ...mobileOrder,
+    ...cards.map(card => card.id).filter(id => !mobileOrder.includes(id))
+  ]
+  return {
+    container1: orderedIds.flatMap(id => {
+      const card = byId.get(id)
+      return card ? [{ ...card, collapsed: id === 'cfs-card' || card.collapsed }] : []
+    })
   }
 }

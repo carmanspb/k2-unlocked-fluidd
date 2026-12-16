@@ -238,7 +238,7 @@ import ServicesMixin from '@/mixins/services'
 import StateMixin from '@/mixins/state'
 import vuetify from '@/plugins/vuetify'
 import type { AppUser } from '@/store/auth/types'
-import { createState } from '@/store/layout/state'
+import { createState, defaultDashboardLayout } from '@/store/layout/state'
 import type { OutputPin } from '@/store/printer/types'
 import { encodeGcodeParamValue } from '@/util/gcode-helpers'
 import AppSaveConfigAndRestartBtn from './AppSaveConfigAndRestartBtn.vue'
@@ -405,7 +405,10 @@ export default class AppBar extends Mixins(StateMixin, ServicesMixin, FilesMixin
     const pathLayout = pathLayouts.includes(this.$route.name ?? '') ? this.$route.name : undefined
     const layoutDefaultState = pathLayout
       ? createState().layouts[pathLayout]
-      : this.$typedGetters['layout/getLayout']('dashboard')!
+      : defaultDashboardLayout(
+          this.$typedGetters['layout/getSpecificLayoutName'],
+          this.$typedGetters['layout/getLayout']('dashboard')!
+        )
 
     const toReset = pathLayout ?? this.$typedGetters['layout/getSpecificLayoutName']
 
