@@ -2,6 +2,7 @@ import type { ActionTree } from 'vuex'
 import { SocketActions } from '@/api/socketActions'
 import { Globals } from '@/globals'
 import type { RootState } from '../types'
+import { defaultDashboardLayout } from './state'
 import type { LayoutConfig, LayoutContainer, LayoutState } from './types'
 
 export const actions = {
@@ -34,7 +35,10 @@ export const actions = {
     let containers = state.layouts[payload.name]
     if (!containers) {
       // user/device specific layout doesn't exist yet, so we create it
-      dispatch('onLayoutChange', { name: payload.name, value: state.layouts.dashboard })
+      dispatch('onLayoutChange', {
+        name: payload.name,
+        value: defaultDashboardLayout(payload.name, state.layouts.dashboard)
+      })
       containers = state.layouts[payload.name]
     }
 
