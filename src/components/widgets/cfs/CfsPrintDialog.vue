@@ -14,8 +14,16 @@
           dense
           text
           type="error"
-          >{{ error }}</v-alert
         >
+          {{ error }}
+          <v-btn
+            v-if="metadataUnavailable"
+            small
+            text
+            @click="onFilenameChange(filename)"
+            >{{ $t('app.cfs.RetryMetadata') }}</v-btn
+          >
+        </v-alert>
         <v-alert
           v-if="box?.print_mapping_version !== 1"
           dense
@@ -122,6 +130,7 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
   loading = false
   loadRequest = 0
   error = ''
+  metadataUnavailable = false
 
   get filename() {
     return cfsPrintDialog.filename
@@ -183,17 +192,23 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
     this.filaments = []
     this.mapping = {}
     this.error = ''
+    this.metadataUnavailable = false
     this.loading = false
     if (!filename) return
     this.loading = true
     try {
       const metadata = await SocketActions.serverFilesMetadata(filename)
       if (request !== this.loadRequest || this.filename !== filename) return
-      this.filaments = fileFilaments(metadata)
-      if (this.box) this.mapping = suggestPrintMap(this.filaments, this.box)
+      this.filaments = fileFilaments(metadata ?? {})
+      if (this.box && this.filaments.some(filament => filament.color || filament.material)) {
+        this.mapping = suggestPrintMap(this.filaments, this.box)
+      }
     } catch (error) {
       if (request === this.loadRequest && this.filename === filename) {
         this.error = error instanceof Error ? error.message : String(error)
+        this.metadataUnavailable = true
+        this.filaments = fileFilaments({})
+        this.mapping = {}
       }
     } finally {
       if (request === this.loadRequest && this.filename === filename) this.loading = false
