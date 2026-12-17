@@ -24,7 +24,7 @@ interface CfsPrintDialogInstance extends Vue {
   startPrint(): Promise<void>
 }
 
-function fixture() {
+function fixture(singleSlot = false) {
   const box = Vue.observable({
     print_mapping_version: 1,
     data_ready: true,
@@ -37,7 +37,9 @@ function fixture() {
     ],
     slots: [
       { index: 1, present: true, material: 'PLA', color: '#FF0000', external: false },
-      { index: 14, present: true, material: 'PLA', color: '#0000FF', external: false }
+      ...(!singleSlot
+        ? [{ index: 14, present: true, material: 'PLA', color: '#0000FF', external: false }]
+        : [])
     ]
   })
   const printer = Vue.observable({
@@ -68,7 +70,7 @@ describe('CFS print dialog', () => {
   ])('allows manual slot selection after %s', async (_case, response, unavailable) => {
     vi.spyOn(SocketActions, 'serverFilesMetadata').mockImplementation(response)
     const start = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue({})
-    const { dialog } = fixture()
+    const { dialog } = fixture(true)
     try {
       cfsPrintDialog.filename = 'models/no-filament.gcode'
       await Vue.nextTick()
@@ -77,14 +79,15 @@ describe('CFS print dialog', () => {
 
       expect(dialog.filaments).toEqual([{ tool: 0, color: '', material: '' }])
       expect(dialog.metadataUnavailable).toBe(unavailable)
-      expect(dialog.choicesFor(dialog.filaments[0]).map(choice => choice.value)).toEqual([1, 14])
+      expect(dialog.choicesFor(dialog.filaments[0]).map(choice => choice.value)).toEqual([1])
+      expect(dialog.mapping).toEqual({})
       expect(dialog.canStart).toBe(false)
 
-      dialog.setMapping(0, 14)
+      dialog.setMapping(0, 1)
       expect(dialog.canStart).toBe(true)
       await dialog.startPrint()
       expect(start).toHaveBeenCalledWith(
-        'BOX_PRINT_START FILENAME="models/no-filament.gcode" MAP=0:14'
+        'BOX_PRINT_START FILENAME="models/no-filament.gcode" MAP=0:1'
       )
     } finally {
       dialog.$destroy()
