@@ -15,8 +15,12 @@ const { SocketActions } = (await import(socketModule)) as {
 }
 
 interface CfsPrintDialogInstance extends Vue {
+  filaments: Array<{ tool: number; color: string; material: string }>
   mapping: Record<number, number>
   canStart: boolean
+  metadataUnavailable: boolean
+  choicesFor(filament: { tool: number; color: string; material: string }): Array<{ value: number }>
+  setMapping(tool: number, slot: number): void
   startPrint(): Promise<void>
 }
 
@@ -58,6 +62,37 @@ function fixture() {
 }
 
 describe('CFS print dialog', () => {
+  it.each([
+    ['missing metadata', () => Promise.resolve(null), false],
+    ['metadata request failure', () => Promise.reject(new Error('Metadata unavailable')), true]
+  ])('allows manual slot selection after %s', async (_case, response, unavailable) => {
+    vi.spyOn(SocketActions, 'serverFilesMetadata').mockImplementation(response)
+    const start = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue({})
+    const { dialog } = fixture()
+    try {
+      cfsPrintDialog.filename = 'models/no-filament.gcode'
+      await Vue.nextTick()
+      await Promise.resolve()
+      await Vue.nextTick()
+
+      expect(dialog.filaments).toEqual([{ tool: 0, color: '', material: '' }])
+      expect(dialog.metadataUnavailable).toBe(unavailable)
+      expect(dialog.choicesFor(dialog.filaments[0]).map(choice => choice.value)).toEqual([1, 14])
+      expect(dialog.canStart).toBe(false)
+
+      dialog.setMapping(0, 14)
+      expect(dialog.canStart).toBe(true)
+      await dialog.startPrint()
+      expect(start).toHaveBeenCalledWith(
+        'BOX_PRINT_START FILENAME="models/no-filament.gcode" MAP=0:14'
+      )
+    } finally {
+      dialog.$destroy()
+      cfsPrintDialog.filename = ''
+      vi.restoreAllMocks()
+    }
+  })
+
   it('suggests slots across units and starts with one native mapping command', async () => {
     const metadata = vi.spyOn(SocketActions, 'serverFilesMetadata').mockResolvedValue({
       filament_colors: ['#FF0000', '#0000FF'],

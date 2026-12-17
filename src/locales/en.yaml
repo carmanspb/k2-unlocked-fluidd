@@ -171,6 +171,7 @@ app:
     NoMatchingMaterial: "No loaded slot matches one or more file materials."
     PrintMapping: "Map print filaments"
     PrintMappingUnavailable: "CFS print mapping is unavailable on this printer."
+    RetryMetadata: "Retry file metadata"
     StartPrint: "Start print"
     UnknownMaterial: "Material not specified"
     Filament: "Filament"
