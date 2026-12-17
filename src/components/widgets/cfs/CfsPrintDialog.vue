@@ -200,13 +200,15 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
       const metadata = await SocketActions.serverFilesMetadata(filename)
       if (request !== this.loadRequest || this.filename !== filename) return
       this.filaments = fileFilaments(metadata ?? {})
-      if (this.box) this.mapping = suggestPrintMap(this.filaments, this.box)
+      if (this.box && this.filaments.some(filament => filament.color || filament.material)) {
+        this.mapping = suggestPrintMap(this.filaments, this.box)
+      }
     } catch (error) {
       if (request === this.loadRequest && this.filename === filename) {
         this.error = error instanceof Error ? error.message : String(error)
         this.metadataUnavailable = true
         this.filaments = fileFilaments({})
-        if (this.box) this.mapping = suggestPrintMap(this.filaments, this.box)
+        this.mapping = {}
       }
     } finally {
       if (request === this.loadRequest && this.filename === filename) this.loading = false
