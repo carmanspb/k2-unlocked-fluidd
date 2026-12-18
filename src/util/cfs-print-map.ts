@@ -77,7 +77,11 @@ export function hasCfsPrintSources(
   return !!status && (status.boxes.length > 0 || status.slots.some(slot => !slot.external))
 }
 
-export function eligibleSlots(status: PrintStatus, filamentCount: number): PrintSlot[] {
+export function eligibleSlots(
+  status: PrintStatus,
+  filamentCount: number,
+  includeUnloadedExternal = false
+): PrintSlot[] {
   if (!status.data_ready) return []
   const online = new Set(status.boxes.filter(box => box.online).flatMap(box => box.slots))
   return status.slots.filter(slot => {
@@ -85,8 +89,8 @@ export function eligibleSlots(status: PrintStatus, filamentCount: number): Print
     if (slot.external) {
       return (
         filamentCount === 1 &&
-        status.loaded_slot === slot.index &&
-        status.filament_detected === true
+        (includeUnloadedExternal ||
+          (status.loaded_slot === slot.index && status.filament_detected === true))
       )
     }
     return online.has(slot.index)

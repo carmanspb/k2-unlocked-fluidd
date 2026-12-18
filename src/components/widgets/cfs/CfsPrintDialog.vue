@@ -6,7 +6,9 @@
     @keydown.esc="close"
   >
     <v-card>
-      <v-card-title>{{ $t('app.cfs.PrintMapping') }}</v-card-title>
+      <v-card-title>{{
+        $t(startWithoutCfs ? 'app.cfs.StartWithoutCfs' : 'app.cfs.PrintMapping')
+      }}</v-card-title>
       <v-card-subtitle class="text-truncate">{{ filename }}</v-card-subtitle>
       <v-card-text>
         <v-alert
@@ -25,7 +27,7 @@
           >
         </v-alert>
         <v-alert
-          v-if="box?.print_mapping_version !== 1"
+          v-if="!startWithoutCfs && box?.print_mapping_version !== 1"
           dense
           text
           type="warning"
@@ -37,6 +39,15 @@
           indeterminate
           color="primary"
         />
+        <p v-if="startWithoutCfs">{{ $t('app.cfs.NoFilamentMetadata') }}</p>
+        <v-alert
+          v-if="externalSelected && !externalReady"
+          dense
+          text
+          type="info"
+        >
+          {{ $t('app.cfs.LoadExternalSpool') }}
+        </v-alert>
         <div
           v-for="filament in filaments"
           :key="filament.tool"
@@ -100,7 +111,7 @@
           :disabled="!canStart"
           @click="startPrint"
         >
-          {{ $t('app.cfs.StartPrint') }}
+          {{ $t(startWithoutCfs ? 'app.cfs.StartWithoutCfs' : 'app.cfs.StartPrint') }}
         </v-btn>
       </v-card-actions>
     </v-card>
@@ -131,6 +142,7 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
   loadRequest = 0
   error = ''
   metadataUnavailable = false
+  startWithoutCfs = false
 
   get filename() {
     return cfsPrintDialog.filename
@@ -144,17 +156,34 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
     return this.$typedState.printer.printer.box
   }
 
-  get canStart() {
+  get externalReady() {
     const box = this.box
     return (
-      !this.loading &&
-      this.klippyReady &&
-      !this.printerBusy &&
+      box?.filament_detected === true &&
+      box.slots.some(slot => slot.external && slot.index === box.loaded_slot)
+    )
+  }
+
+  get externalSelected() {
+    return this.box?.slots.some(
+      slot => slot.external && Object.values(this.mapping).includes(slot.index)
+    )
+  }
+
+  get canStart() {
+    if (this.loading || !this.klippyReady || this.printerBusy) return false
+    if (
+      this.box?.operation?.state === 'running' ||
+      this.$typedState.printer.printer.box_api?.active_request_id
+    ) {
+      return false
+    }
+    if (this.startWithoutCfs) return true
+    const box = this.box
+    return (
       !!box &&
       box.print_mapping_version === 1 &&
-      box.operation?.state !== 'running' &&
       this.$typedState.printer.printer.box_api?.backend_ready === true &&
-      !this.$typedState.printer.printer.box_api?.active_request_id &&
       validPrintMap(this.filaments, box, this.mapping)
     )
   }
@@ -162,7 +191,7 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
   choicesFor(filament: PrintFilament) {
     const box = this.box
     if (!box) return []
-    return eligibleSlots(box, this.filaments.length)
+    return eligibleSlots(box, this.filaments.length, true)
       .filter(slot => materialMatches(filament.material, slot.material))
       .map(slot => {
         const unit = box.boxes.find(box => box.slots.includes(slot.index))
@@ -193,19 +222,32 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
     this.mapping = {}
     this.error = ''
     this.metadataUnavailable = false
+    this.startWithoutCfs = false
     this.loading = false
     if (!filename) return
     this.loading = true
     try {
       const metadata = await SocketActions.serverFilesMetadata(filename)
       if (request !== this.loadRequest || this.filename !== filename) return
-      this.filaments = fileFilaments(metadata ?? {})
+      const filaments = fileFilaments(metadata ?? {})
+      this.startWithoutCfs =
+        !!metadata &&
+        !((metadata.filament_total ?? 0) > 0) &&
+        !((metadata.filament_weight_total ?? 0) > 0) &&
+        !metadata.filament_weights?.some(weight => weight > 0) &&
+        !metadata.referenced_tools?.length &&
+        filaments.every(filament => !filament.color && !filament.material)
+      if (this.startWithoutCfs) return
+      this.filaments = filaments
       if (this.box && this.filaments.some(filament => filament.color || filament.material)) {
         this.mapping = suggestPrintMap(this.filaments, this.box)
       }
     } catch (error) {
       if (request === this.loadRequest && this.filename === filename) {
-        this.error = error instanceof Error ? error.message : String(error)
+        this.error =
+          error && typeof error === 'object' && 'message' in error
+            ? String(error.message)
+            : String(error)
         this.metadataUnavailable = true
         this.filaments = fileFilaments({})
         this.mapping = {}
@@ -224,13 +266,20 @@ export default class CfsPrintDialog extends Mixins(StateMixin) {
     this.loading = true
     this.error = ''
     try {
-      await SocketActions.printerGcodeScript(
-        cfsPrintCommand(this.filename, this.filaments, this.mapping)
-      )
+      if (this.startWithoutCfs) {
+        await SocketActions.printerPrintStart(this.filename)
+      } else {
+        await SocketActions.printerGcodeScript(
+          cfsPrintCommand(this.filename, this.filaments, this.mapping)
+        )
+      }
       cfsPrintDialog.filename = ''
       if (this.$route.name !== 'home') this.$router.push({ name: 'home' })
     } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error)
+      this.error =
+        error && typeof error === 'object' && 'message' in error
+          ? String(error.message)
+          : String(error)
     } finally {
       this.loading = false
     }
