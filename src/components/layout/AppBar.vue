@@ -407,7 +407,7 @@ export default class AppBar extends Mixins(StateMixin, ServicesMixin, FilesMixin
       ? createState().layouts[pathLayout]
       : defaultDashboardLayout(
           this.$typedGetters['layout/getSpecificLayoutName'],
-          this.$typedGetters['layout/getLayout']('dashboard')!
+          this.$typedState.layout.layouts.dashboard
         )
 
     const toReset = pathLayout ?? this.$typedGetters['layout/getSpecificLayoutName']
@@ -438,10 +438,7 @@ export default class AppBar extends Mixins(StateMixin, ServicesMixin, FilesMixin
   }
 
   handleResetDefaultLayout() {
-    this.$typedDispatch('layout/onLayoutChange', {
-      name: 'dashboard',
-      value: createState().layouts.dashboard
-    })
+    this.$typedDispatch('layout/resetDashboardDefault')
   }
 
   async handlePowerToggle() {
