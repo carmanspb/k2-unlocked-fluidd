@@ -120,28 +120,30 @@
             :aria-pressed="selectedIndex === externalSlot.index"
             @click="select(externalSlot.index)"
           >
-            <span
-              class="cfs-spool"
-              :style="{ '--spool-color': slotColor(externalSlot.index, true) }"
-              aria-hidden="true"
-            />
+            <span class="cfs-spool-preview">
+              <span
+                class="cfs-spool"
+                :style="{ '--spool-color': slotColor(externalSlot.index, true) }"
+                aria-hidden="true"
+              />
+              <span
+                v-if="isLoaded(externalSlot.index)"
+                class="cfs-loaded"
+              >
+                <v-icon
+                  small
+                  color="primary"
+                  :title="$t('app.cfs.Loaded')"
+                >
+                  {{ mdiPrinter3dNozzle }}
+                </v-icon>
+              </span>
+            </span>
             <span
               class="cfs-material"
               :title="slotLabel(externalSlot, true)"
             >
               {{ slotLabel(externalSlot, true) }}
-            </span>
-            <span
-              v-if="isLoaded(externalSlot.index)"
-              class="cfs-loaded"
-            >
-              <v-icon
-                small
-                color="primary"
-                :title="$t('app.cfs.Loaded')"
-              >
-                {{ mdiPrinter3dNozzle }}
-              </v-icon>
             </span>
           </v-btn>
           <v-btn
@@ -203,15 +205,29 @@
                 :disabled="!slotByIndex[index]"
                 @click="select(index)"
               >
-                <span
-                  class="cfs-spool"
-                  :class="{
-                    'cfs-spool-empty':
-                      !visibleUnit.online || !box.data_ready || !slotByIndex[index]?.present
-                  }"
-                  :style="{ '--spool-color': slotColor(index, visibleUnit.online) }"
-                  aria-hidden="true"
-                />
+                <span class="cfs-spool-preview">
+                  <span
+                    class="cfs-spool"
+                    :class="{
+                      'cfs-spool-empty':
+                        !visibleUnit.online || !box.data_ready || !slotByIndex[index]?.present
+                    }"
+                    :style="{ '--spool-color': slotColor(index, visibleUnit.online) }"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-if="isLoaded(index)"
+                    class="cfs-loaded"
+                  >
+                    <v-icon
+                      small
+                      color="primary"
+                      :title="$t('app.cfs.Loaded')"
+                    >
+                      {{ mdiPrinter3dNozzle }}
+                    </v-icon>
+                  </span>
+                </span>
                 <span
                   class="cfs-material"
                   :title="
@@ -219,18 +235,6 @@
                   "
                 >
                   {{ slotLabel(slotByIndex[index], visibleUnit.online) }}
-                </span>
-                <span
-                  v-if="isLoaded(index)"
-                  class="cfs-loaded"
-                >
-                  <v-icon
-                    small
-                    color="primary"
-                    :title="$t('app.cfs.Loaded')"
-                  >
-                    {{ mdiPrinter3dNozzle }}
-                  </v-icon>
                 </span>
               </v-btn>
               <v-btn
@@ -1036,8 +1040,8 @@ export default class CfsCard extends Mixins(StateMixin) {
 .cfs-loaded {
   color: var(--v-primary-base, #2196f3);
   position: absolute;
-  top: 2px;
-  right: 3px;
+  top: -2px;
+  right: -11px;
 }
 
 .cfs-selectors {
@@ -1101,14 +1105,19 @@ export default class CfsCard extends Mixins(StateMixin) {
   width: 100%;
 }
 
+.cfs-spool-preview {
+  position: relative;
+  width: min(38px, 86%);
+  margin: 3px auto 5px;
+}
+
 /* Front flange, wound filament and center bore. */
 .cfs-spool {
   --spool-color: #8d9299;
   display: block;
-  width: min(38px, 86%);
+  width: 100%;
   aspect-ratio: 1;
   position: relative;
-  margin: 3px auto 5px;
   border-radius: 50%;
   background: radial-gradient(
     circle,
