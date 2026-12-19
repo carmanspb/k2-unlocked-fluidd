@@ -77,7 +77,7 @@ export const createState = (): ConfigState => {
           src: 'logo_fluidd.svg'
         },
         color: '#2196F3',
-        backgroundLogo: true
+        backgroundLogo: false
       },
       warnings: {
         warnOnCpuThrottled: true,

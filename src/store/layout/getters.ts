@@ -32,9 +32,7 @@ export const getters = {
         return cloneDeep(state.layouts[name])
         // return { ...state.layouts[name] }
       } else if (name.startsWith('dashboard')) {
-        return /^dashboard-(?:xs|sm)-/.test(name)
-          ? defaultDashboardLayout(name, state.layouts.dashboard)
-          : cloneDeep(state.layouts.dashboard)
+        return defaultDashboardLayout(name, state.layouts.dashboard)
       }
     },
 
@@ -85,12 +83,10 @@ export const getters = {
   getSpecificLayoutName: (state, getters, rootState): string => {
     const user: AppUser | null = rootState.auth.currentUser
 
-    if (!user) return 'dashboard'
-
     const size = vuetify.framework.breakpoint.name
 
     // encode . and % to avoid issues with Moonraker DB keys (dots are JSON path separators)
-    const username = user.username.replace(
+    const username = (user?.username ?? '').replace(
       /[%.]/g,
       m => `%${m.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`
     )

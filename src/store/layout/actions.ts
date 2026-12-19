@@ -17,6 +17,15 @@ export const actions = {
     commit('setInitLayout', payload)
   },
 
+  async resetDashboardDefault({ commit, state }) {
+    if (state.layouts.dashboard) {
+      await SocketActions.serverDatabaseDeleteItem(
+        Globals.MOONRAKER_DB.fluidd.ROOTS.layout.name + '.layouts.dashboard'
+      )
+      commit('setResetDashboardDefault')
+    }
+  },
+
   async onLayoutChange({ commit, state }, payload: { name: string; value: LayoutContainer }) {
     const layout = state.layouts[payload.name]
     if (layout || payload.name.startsWith('dashboard')) {
