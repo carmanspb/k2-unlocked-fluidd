@@ -1,4 +1,12 @@
 app:
+  k2_print_controls:
+    title: Print controls
+    bed_debris: Bed debris detection
+    failed_print: Failed print detection
+    no_extrusion: No-extrusion detection
+    timelapse: Timelapse recording
+    unavailable: Unavailable
+    save_failed: Could not save setting
   afc:
     AfcSettings: "AFC-Settings"
     BedTemp: "Bed Temp"
