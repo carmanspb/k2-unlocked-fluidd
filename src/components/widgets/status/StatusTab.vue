@@ -278,12 +278,13 @@ export default class StatusTab extends Mixins(StateMixin, FilesMixin, ToolheadMi
   get visible() {
     // Content is visible if;
     // We are printing or,
-    // We have a message or,
+    // We have an activity or message or,
     // We have a current filename or,
     // We have a thumbnail and are lgAndUp or,
     // Progress is visible and we're mdAndDown
     return (
       this.printerPrinting ||
+      this.activityMessage ||
       this.message ||
       this.printerFile != null ||
       this.thumbVisible ||
