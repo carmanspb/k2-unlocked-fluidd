@@ -74,6 +74,22 @@ export const SocketActions = {
     })
   },
 
+  machinePrintWatchState(feature: string, options?: RequestOptions) {
+    return baseEmit('machine.print_watch.get_state', { ...options, params: { feature } })
+  },
+
+  machinePrintWatchSet(feature: string, enabled: boolean, options?: RequestOptions) {
+    return baseEmit('machine.print_watch.post_state', { ...options, params: { feature, enabled } })
+  },
+
+  machineTimelapseState(options?: RequestOptions) {
+    return baseEmit('machine.timelapse.get_state', { ...options })
+  },
+
+  machineTimelapseSet(enabled: boolean, options?: RequestOptions) {
+    return baseEmit('machine.timelapse.post_state', { ...options, params: { enabled } })
+  },
+
   machineUpdateStatus(refresh = false, options?: RequestOptions) {
     return baseEmit('machine.update.status', {
       dispatch: 'version/onUpdateStatus',

@@ -15,6 +15,7 @@
       <v-subheader>{{ instanceName }}</v-subheader>
       <v-divider />
       <system-commands @click="open = false" />
+      <k2-printer-controls :open="!!open" />
     </v-list>
 
     <system-printers @click="open = false" />
