@@ -30,6 +30,10 @@ interface CfsCardInstance extends Vue {
   profile: { readOnly: boolean } | null
   selectedIndex: number | null
   operation: CfsOperation | null
+  readingRfid: boolean
+  operationSlotIndex: number | null
+  operationSlotLabel: string
+  spoolActivity(index: number): string | undefined
   error: string
   dismissOperation(): void
   select(index: number): void
@@ -85,6 +89,7 @@ function fixture() {
     beforeCreate() {
       Object.assign(this, {
         $typedState: { printer: { printer } },
+        $t: (key: string, values?: { slot: string }) => values?.slot ?? key,
         $typedGetters: {
           'socket/getIsReady': true,
           'printer/getKlippyReady': true,
@@ -106,6 +111,85 @@ describe('K2 Unlocked CFS card', () => {
     expect(card.selectedIndex).toBeNull()
     api.api_version = 2
     expect(card.supportsCfs).toBe(false)
+    card.$destroy()
+  })
+
+  it('tracks the RFID request slot independently of the selection and scan phase', () => {
+    const { card, api } = fixture()
+    card.selectUnit(1)
+    card.select(0)
+    api.active_request_id = 'test:1'
+    api.results.push({
+      request_id: 'test:1',
+      request: { operation: 'rfid_refresh', slot: 15, topology: api.topology },
+      state: 'accepted',
+      terminal: false,
+      cancel_requested: false,
+      uncertain: false,
+      progress: null,
+      error: null
+    })
+    const operation = api.results[0]
+    expect(card.operationSlotLabel).toBe('4D')
+    expect(card.readingRfid).toBe(false)
+    operation.state = 'running'
+    expect(card.readingRfid).toBe(true)
+    expect(card.operationSlotIndex).toBe(15)
+    expect(card.selectedIndex).toBe(0)
+    operation.cancel_requested = true
+    expect(card.readingRfid).toBe(true)
+    operation.state = 'resolving_metadata'
+    expect(card.readingRfid).toBe(false)
+    expect(card.operationSlotLabel).toBe('4D')
+    api.topology = 'updated'
+    expect(card.operationSlotIndex).toBeNull()
+    card.$destroy()
+  })
+
+  it('animates the spool that is feeding or retracting during a filament change', () => {
+    const { card, api } = fixture()
+    api.active_request_id = 'test:1'
+    api.results.push({
+      request_id: 'test:1',
+      request: { operation: 'load', slot: 15, topology: api.topology },
+      state: 'running',
+      terminal: false,
+      cancel_requested: false,
+      uncertain: false,
+      progress: {
+        message: null,
+        state: 'running',
+        source: 0,
+        steps: [{ name: 'heat', state: 'active' }]
+      },
+      error: null
+    })
+    const operation = api.results[0]
+    expect(card.spoolActivity(15)).toBe('cfs-spool-active')
+    expect(card.spoolActivity(0)).toBeUndefined()
+
+    operation.progress!.steps = [{ name: 'unload', state: 'active' }]
+    expect(card.spoolActivity(0)).toBe('cfs-spool-retracting')
+    expect(card.spoolActivity(15)).toBeUndefined()
+    expect(card.operationSlotLabel).toBe('1A')
+
+    operation.progress!.steps = [{ name: 'load', state: 'active' }]
+    expect(card.spoolActivity(15)).toBe('cfs-spool-feeding')
+    expect(card.spoolActivity(0)).toBeUndefined()
+    expect(card.operationSlotLabel).toBe('4D')
+
+    operation.request = { operation: 'unload', slot: 'external', topology: api.topology }
+    operation.progress = {
+      message: null,
+      state: 'running',
+      source: 16,
+      steps: [{ name: 'pull', state: 'active' }]
+    }
+    expect(card.spoolActivity(16)).toBe('cfs-spool-active')
+
+    operation.state = 'waiting_for_user'
+    operation.terminal = true
+    expect(card.spoolActivity(16)).toBeUndefined()
     card.$destroy()
   })
 
