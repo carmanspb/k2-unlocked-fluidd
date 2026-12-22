@@ -478,9 +478,9 @@
           </v-card-actions>
         </v-card>
       </v-dialog>
-      <div class="d-flex flex-wrap align-center">
+      <div class="d-flex flex-wrap align-center mb-2">
         <v-btn
-          class="mr-2 mb-2"
+          class="mr-2"
           small
           :disabled="
             !canSubmit('load') || !selectedSlot?.present || selectedSlot?.index === box.loaded_slot
@@ -490,7 +490,7 @@
           {{ $t('app.cfs.Actions.load') }}
         </v-btn>
         <v-btn
-          class="mr-2 mb-2"
+          class="mr-2"
           small
           :disabled="!canSubmit('unload') || selectedSlot?.index !== box.loaded_slot"
           @click="submit('unload')"
@@ -499,14 +499,15 @@
         </v-btn>
         <v-dialog
           v-model="settingsOpen"
-          max-width="420"
+          class="ml-auto d-flex align-center"
+          max-width="460"
+          scrollable
           :persistent="pending"
           @input="settingsError = ''"
         >
           <template #activator="{ attrs, on }">
             <v-btn
               v-if="availableSettings.length"
-              class="ml-auto mb-2"
               icon
               small
               :aria-label="$t('app.cfs.Settings.Title')"
@@ -542,6 +543,34 @@
                 hide-details
                 @change="setCfsSetting(setting, $event)"
               />
+              <template v-if="box.data_ready && availableSettings.length">
+                <v-divider class="my-4" />
+                <h3 class="text-subtitle-2 mb-2">{{ $t('app.cfs.Settings.RefillSequence') }}</h3>
+                <ul
+                  v-if="refillGroups.length"
+                  class="cfs-refill-groups pa-0"
+                >
+                  <li
+                    v-for="group in refillGroups"
+                    :key="group.material + group.color"
+                    class="d-flex align-center py-1"
+                  >
+                    <span
+                      class="cfs-refill-swatch rounded-circle mr-2"
+                      :style="{ backgroundColor: group.color }"
+                      aria-hidden="true"
+                    />
+                    <div class="text-body-2">
+                      <div class="font-weight-medium">{{ group.material }}</div>
+                      <div>{{ group.slots.join(' → ') }}</div>
+                    </div>
+                  </li>
+                </ul>
+                <template v-else>
+                  <p class="text-body-2 mb-1">{{ $t('app.cfs.Settings.NoMatchingSpools') }}</p>
+                  <p class="text-caption mb-0">{{ $t('app.cfs.Settings.RefillMatchingHint') }}</p>
+                </template>
+              </template>
             </v-card-text>
             <v-card-actions class="justify-end">
               <v-btn
@@ -551,8 +580,8 @@
                 >{{ $t('app.cfs.Done') }}</v-btn
               >
             </v-card-actions>
-          </v-card>
-        </v-dialog>
+          </v-card></v-dialog
+        >
       </div>
     </v-card-text>
   </collapsable-card>
@@ -867,6 +896,29 @@ export default class CfsCard extends Mixins(StateMixin) {
     return cfsSettings.filter(setting => typeof this.box[setting.field] === 'boolean')
   }
 
+  get refillGroups() {
+    const groups = new Map<string, { material: string; color: string; slots: string[] }>()
+    const onlineUnits = this.box.boxes
+      .filter(unit => unit.online)
+      .sort((a, b) => a.address - b.address)
+
+    for (const unit of onlineUnits) {
+      for (const [position, index] of unit.slots.entries()) {
+        const slot = this.slotByIndex[index]
+        const material = slot?.material.toUpperCase()
+        const color = spoolColor(slot?.color)?.toUpperCase()
+        if (!slot?.present || slot.external || !material || !color) continue
+
+        const key = material + color
+        const group = groups.get(key) ?? { material, color, slots: [] }
+        group.slots.push(unit.address + this.slotLetters[position])
+        groups.set(key, group)
+      }
+    }
+
+    return [...groups.values()].filter(group => group.slots.length > 1)
+  }
+
   get canChangeSettings() {
     return (
       this.cfsConnected &&
@@ -1163,6 +1215,17 @@ export default class CfsCard extends Mixins(StateMixin) {
 </script>
 
 <style scoped>
+.cfs-refill-groups {
+  list-style: none;
+}
+
+.cfs-refill-swatch {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  border: 1px solid #808080;
+}
+
 .cfs-layout {
   display: flex;
   align-items: stretch;

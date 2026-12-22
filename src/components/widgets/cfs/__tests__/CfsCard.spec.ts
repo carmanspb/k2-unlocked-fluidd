@@ -46,6 +46,7 @@ interface CfsCardInstance extends Vue {
   saveProfile(): Promise<void>
   availableSettings: { field: keyof CfsPrinterStatus }[]
   settingsError: string
+  refillGroups: { material: string; color: string; slots: string[] }[]
   setCfsSetting(setting: { field: keyof CfsPrinterStatus }, enabled: boolean): Promise<void>
 }
 
@@ -112,6 +113,33 @@ function fixture() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('K2 Unlocked CFS card', () => {
+  it('shows refills in slot order for matching material and color on online CFS units', () => {
+    const { card, box } = fixture()
+    for (const slot of box.slots) slot.present = false
+    box.boxes[2].online = false
+
+    const spools: [number, string, string][] = [
+      [0, 'PETG', '#AABBCC'],
+      [1, 'PETG', 'invalid'],
+      [2, 'PLA', 'AABBCC'],
+      [3, 'PETG', '112233'],
+      [4, 'petg', 'aabbcc'],
+      [6, 'PETG', '112233'],
+      [8, 'PETG', 'AABBCC'],
+      [16, 'PETG', 'AABBCC']
+    ]
+    for (const [index, material, color] of spools) {
+      Object.assign(box.slots[index], { present: true, material, color })
+    }
+    box.boxes.reverse()
+
+    expect(card.refillGroups).toEqual([
+      { material: 'PETG', color: '#AABBCC', slots: ['1A', '2A'] },
+      { material: 'PETG', color: '#112233', slots: ['1D', '2C'] }
+    ])
+    card.$destroy()
+  })
+
   it('changes supported CFS settings using printer status and reports rejected writes', async () => {
     const { card, api, box } = fixture()
     const request = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue('ok')
