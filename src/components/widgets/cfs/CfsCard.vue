@@ -1,7 +1,7 @@
 <template>
   <collapsable-card
-    :title="$t('app.cfs.Headline')"
-    :icon="mdiMulticast"
+    :title="$t(visibleUnit || !externalSlot ? 'app.cfs.Headline' : 'app.cfs.ExternalSpool')"
+    :icon="visibleUnit ? mdiMulticast : ''"
     draggable
     layout-path="dashboard.cfs-card"
   >
@@ -113,7 +113,10 @@
           class="cfs-holder cfs-source"
           :class="{ 'cfs-holder-selected': selectedIndex === externalSlot.index }"
         >
-          <div class="cfs-slot-heading cfs-slot-name">
+          <div
+            v-if="visibleUnit"
+            class="cfs-slot-heading cfs-slot-name"
+          >
             {{ $t('app.cfs.ExternalSpool') }}
           </div>
           <v-btn
@@ -263,39 +266,165 @@
       </div>
       <div
         v-if="visibleUnit"
-        class="text-caption text-right mt-1"
+        class="cfs-toolbar mb-2"
       >
-        <span v-if="!visibleUnit.online">{{ $t('app.cfs.Offline') }}</span>
-        <template v-else>
-          <span
-            v-if="visibleUnit.temp_c !== null"
-            class="d-inline-flex align-center"
-            :aria-label="String($t('app.cfs.BoxTemperature', { value: visibleUnit.temp_c }))"
-            :title="String($t('app.cfs.BoxTemperature', { value: visibleUnit.temp_c }))"
+        <div class="cfs-actions d-flex align-center">
+          <v-btn
+            class="px-1 px-sm-3"
+            small
+            :disabled="
+              !canSubmit('load') ||
+              !selectedSlot?.present ||
+              selectedSlot?.index === box.loaded_slot
+            "
+            @click="submit('load')"
           >
-            <v-icon
-              small
-              class="mr-1"
-              aria-hidden="true"
-              >{{ mdiThermometer }}</v-icon
-            >
-            {{ visibleUnit.temp_c }} °C
-          </span>
-          <span
-            v-if="visibleUnit.humidity_pct !== null"
-            class="ml-2 d-inline-flex align-center"
-            :aria-label="String($t('app.cfs.BoxHumidity', { value: visibleUnit.humidity_pct }))"
-            :title="String($t('app.cfs.BoxHumidity', { value: visibleUnit.humidity_pct }))"
+            {{ $t('app.cfs.Actions.load') }}
+          </v-btn>
+          <v-btn
+            class="px-1 px-sm-3"
+            small
+            :disabled="!canSubmit('unload') || selectedSlot?.index !== box.loaded_slot"
+            @click="submit('unload')"
           >
-            <v-icon
-              small
-              class="mr-1"
-              aria-hidden="true"
-              >{{ mdiWaterPercent }}</v-icon
+            {{ $t('app.cfs.Actions.unload') }}
+          </v-btn>
+          <v-dialog
+            v-model="settingsOpen"
+            class="d-flex align-center"
+            max-width="460"
+            scrollable
+            :persistent="pending"
+            @input="settingsError = ''"
+          >
+            <template #activator="{ attrs, on }">
+              <v-btn
+                v-if="availableSettings.length"
+                icon
+                small
+                :aria-label="$t('app.cfs.Settings.Title')"
+                :title="$t('app.cfs.Settings.Title')"
+                v-bind="attrs"
+                v-on="on"
+              >
+                <v-icon>{{ mdiCog }}</v-icon>
+              </v-btn>
+            </template>
+            <v-card>
+              <v-card-title>{{ $t('app.cfs.Settings.Title') }}</v-card-title>
+              <v-card-text>
+                <v-alert
+                  v-if="settingsError"
+                  dense
+                  text
+                  type="error"
+                  >{{ settingsError }}</v-alert
+                >
+                <p
+                  v-if="!availableSettings.length"
+                  class="mb-0"
+                  >{{ $t('app.cfs.Unavailable') }}</p
+                >
+                <v-switch
+                  v-for="setting in availableSettings"
+                  :key="setting.field + settingsRevision"
+                  :label="$t('app.cfs.Settings.' + setting.label)"
+                  :input-value="box[setting.field]"
+                  :disabled="!canChangeSettings"
+                  class="mt-0"
+                  hide-details
+                  @change="setCfsSetting(setting, $event)"
+                />
+                <template v-if="box.data_ready && availableSettings.length">
+                  <v-divider class="my-4" />
+                  <ul
+                    v-if="refillGroups.length"
+                    class="cfs-refill-groups pa-0"
+                  >
+                    <li
+                      v-for="group in refillGroups"
+                      :key="group.material + group.color"
+                      class="d-flex align-center py-1"
+                    >
+                      <span
+                        class="cfs-refill-swatch rounded-circle mr-2"
+                        :style="{ backgroundColor: group.color }"
+                        aria-hidden="true"
+                      />
+                      <span
+                        class="cfs-refill-material text-body-2 font-weight-medium text-truncate mr-3"
+                        :title="group.material"
+                      >
+                        {{ group.material }}
+                      </span>
+                      <span class="cfs-refill-path d-flex align-center text-body-2">
+                        <span
+                          v-for="(slot, position) in group.slots"
+                          :key="slot"
+                          class="d-inline-flex align-center flex-shrink-0"
+                        >
+                          <v-icon
+                            v-if="position > 0"
+                            small
+                            class="mx-1"
+                            aria-hidden="true"
+                            >{{ mdiArrowRight }}</v-icon
+                          >
+                          <span>{{ slot }}</span>
+                        </span>
+                      </span>
+                    </li>
+                  </ul>
+                  <template v-else>
+                    <p class="text-body-2 mb-1">{{ $t('app.cfs.Settings.NoMatchingSpools') }}</p>
+                    <p class="text-caption mb-0">{{ $t('app.cfs.Settings.RefillMatchingHint') }}</p>
+                  </template>
+                </template>
+              </v-card-text>
+              <v-card-actions class="justify-end">
+                <v-btn
+                  text
+                  :disabled="pending"
+                  @click="settingsOpen = false"
+                  >{{ $t('app.cfs.Done') }}</v-btn
+                >
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
+        </div>
+        <div class="cfs-readings text-body-2 font-weight-medium">
+          <span v-if="!visibleUnit.online">{{ $t('app.cfs.Offline') }}</span>
+          <template v-else>
+            <span
+              v-if="visibleUnit.temp_c !== null"
+              class="d-inline-flex align-center"
+              :aria-label="String($t('app.cfs.BoxTemperature', { value: visibleUnit.temp_c }))"
+              :title="String($t('app.cfs.BoxTemperature', { value: visibleUnit.temp_c }))"
             >
-            {{ visibleUnit.humidity_pct }}%
-          </span>
-        </template>
+              <v-icon
+                small
+                class="mr-1"
+                aria-hidden="true"
+                >{{ mdiThermometer }}</v-icon
+              >
+              {{ visibleUnit.temp_c }} °C
+            </span>
+            <span
+              v-if="visibleUnit.humidity_pct !== null"
+              class="d-inline-flex align-center"
+              :aria-label="String($t('app.cfs.BoxHumidity', { value: visibleUnit.humidity_pct }))"
+              :title="String($t('app.cfs.BoxHumidity', { value: visibleUnit.humidity_pct }))"
+            >
+              <v-icon
+                small
+                class="mr-1"
+                aria-hidden="true"
+                >{{ mdiWaterPercent }}</v-icon
+              >
+              {{ visibleUnit.humidity_pct }}%
+            </span>
+          </template>
+        </div>
       </div>
       <v-alert
         v-if="visibleUnit?.fault"
@@ -478,26 +607,6 @@
           </v-card-actions>
         </v-card>
       </v-dialog>
-      <div class="d-flex flex-wrap align-center">
-        <v-btn
-          class="mr-2 mb-2"
-          small
-          :disabled="
-            !canSubmit('load') || !selectedSlot?.present || selectedSlot?.index === box.loaded_slot
-          "
-          @click="submit('load')"
-        >
-          {{ $t('app.cfs.Actions.load') }}
-        </v-btn>
-        <v-btn
-          class="mr-2 mb-2"
-          small
-          :disabled="!canSubmit('unload') || selectedSlot?.index !== box.loaded_slot"
-          @click="submit('unload')"
-        >
-          {{ $t('app.cfs.Actions.unload') }}
-        </v-btn>
-      </div>
     </v-card-text>
   </collapsable-card>
 </template>
@@ -505,7 +614,9 @@
 <script lang="ts">
 import {
   mdiArrowLeft,
+  mdiArrowRight,
   mdiChevronRight,
+  mdiCog,
   mdiEyeOutline,
   mdiMulticast,
   mdiPencil,
@@ -550,10 +661,27 @@ const emptyBox: CfsPrinterStatus = {
   operation: null
 }
 
+const cfsSettings = [
+  { field: 'runout_swap_enabled', label: 'AutoRefill', command: '_BOX_SET_RUNOUT_SWAP' },
+  {
+    field: 'rfid_insert_reading_enabled',
+    label: 'ReadOnInsertion',
+    command: '_BOX_SET_RFID_INSERT_READING'
+  },
+  {
+    field: 'rfid_startup_reading_enabled',
+    label: 'ReadAtStartup',
+    command: '_BOX_SET_RFID_STARTUP_READING'
+  }
+] as const
+
+type CfsSetting = (typeof cfsSettings)[number]
+
 @Component
 export default class CfsCard extends Mixins(StateMixin) {
   slotLetters = ['A', 'B', 'C', 'D']
   mdiMulticast = mdiMulticast
+  mdiCog = mdiCog
   mdiEyeOutline = mdiEyeOutline
   mdiPencil = mdiPencil
   mdiPrinter3dNozzle = mdiPrinter3dNozzle
@@ -564,6 +692,7 @@ export default class CfsCard extends Mixins(StateMixin) {
     null
 
   mdiArrowLeft = mdiArrowLeft
+  mdiArrowRight = mdiArrowRight
   mdiChevronRight = mdiChevronRight
 
   profilePage: 'details' | 'material' | 'color' = 'details'
@@ -594,6 +723,9 @@ export default class CfsCard extends Mixins(StateMixin) {
   selection: { index: number | null; topology: string } | null = null
   unitAddress: number | null = null
   pending = false
+  settingsOpen = false
+  settingsError = ''
+  settingsRevision = 0
   lastOperation: CfsOperation | null = null
   error = ''
   dismissedOperationId: string | null = null
@@ -783,6 +915,64 @@ export default class CfsCard extends Mixins(StateMixin) {
     if (!slot?.present) return String(this.$t('app.cfs.Empty'))
 
     return slot.material || slot.name || String(this.$t('app.cfs.Filament'))
+  }
+
+  get availableSettings() {
+    if (!this.box.driver_ready || !this.box.boxes.some(unit => unit.online)) return []
+    return cfsSettings.filter(setting => typeof this.box[setting.field] === 'boolean')
+  }
+
+  get refillGroups() {
+    const groups = new Map<string, { material: string; color: string; slots: string[] }>()
+    const onlineUnits = this.box.boxes
+      .filter(unit => unit.online)
+      .sort((a, b) => a.address - b.address)
+
+    for (const unit of onlineUnits) {
+      for (const [position, index] of unit.slots.entries()) {
+        const slot = this.slotByIndex[index]
+        const material = slot?.material.toUpperCase()
+        const color = spoolColor(slot?.color)?.toUpperCase()
+        if (!slot?.present || slot.external || !material || !color) continue
+
+        const key = material + color
+        const group = groups.get(key) ?? { material, color, slots: [] }
+        group.slots.push(unit.address + this.slotLetters[position])
+        groups.set(key, group)
+      }
+    }
+
+    return [...groups.values()].filter(group => group.slots.length > 1)
+  }
+
+  get canChangeSettings() {
+    return (
+      this.cfsConnected &&
+      !(this.printerPrinting || this.printerPaused) &&
+      !this.pending &&
+      this.api.backend_ready &&
+      !this.api.active_request_id &&
+      this.box.operation?.state !== 'running'
+    )
+  }
+
+  async setCfsSetting(setting: CfsSetting, enabled: boolean) {
+    if (!this.canChangeSettings || !this.availableSettings.includes(setting)) {
+      this.settingsRevision++
+      return
+    }
+
+    this.pending = true
+    this.settingsError = ''
+    try {
+      const script = `${setting.command} ENABLE=${enabled ? 1 : 0}`
+      await SocketActions.printerGcodeScript(script)
+    } catch {
+      this.settingsError = String(this.$t('app.cfs.Settings.SaveFailed'))
+      this.settingsRevision++
+    } finally {
+      this.pending = false
+    }
   }
 
   canSubmit(action: CfsAction, slot = this.selectedSlot) {
@@ -1051,6 +1241,49 @@ export default class CfsCard extends Mixins(StateMixin) {
 </script>
 
 <style scoped>
+.cfs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.cfs-actions {
+  flex: none;
+  gap: 4px;
+}
+
+.cfs-readings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.cfs-refill-groups {
+  list-style: none;
+}
+
+.cfs-refill-material {
+  min-width: 3.5rem;
+  max-width: 40%;
+}
+
+.cfs-refill-path {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.cfs-refill-swatch {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  border: 1px solid #808080;
+}
+
 .cfs-layout {
   display: flex;
   align-items: stretch;
