@@ -162,7 +162,7 @@ export default class AppNavDrawer extends Mixins(StateMixin, BrowserMixin) {
   }
 
   get supportsTimelapse(): boolean {
-    return this.$typedGetters['server/componentSupport']('timelapse')
+    return this.$typedGetters['files/isRootAvailable']('timelapse')
   }
 
   get enableDiagnostics(): boolean {
