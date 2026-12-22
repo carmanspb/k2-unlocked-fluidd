@@ -326,6 +326,34 @@ describe('K2 Unlocked CFS card', () => {
     card.$destroy()
   })
 
+  it('routes Load and Unload to the selected physical slot across CFS units', async () => {
+    const { card, box } = fixture()
+    const emit = vi.spyOn(SocketActions, 'cfsSubmit').mockResolvedValue({
+      ok: false,
+      api_version: 1,
+      error: { code: 'fixture', message: 'Simulated response' }
+    })
+    box.loaded_slot = 15
+    card.select(15)
+    card.selectUnit(2)
+    await card.submit('unload')
+    expect(emit).not.toHaveBeenCalled()
+
+    card.select(5)
+    await card.submit('load')
+    expect(emit).toHaveBeenLastCalledWith({
+      request: expect.objectContaining({ operation: 'load', slot: 5 })
+    })
+
+    card.selectUnit(4)
+    card.select(15)
+    await card.submit('unload')
+    expect(emit).toHaveBeenLastCalledWith({
+      request: expect.objectContaining({ operation: 'unload', slot: 15 })
+    })
+    card.$destroy()
+  })
+
   it('does not use a slot selected under a previous topology or a hidden box', async () => {
     const { card, api } = fixture()
     const emit = vi.spyOn(SocketActions, 'cfsSubmit')
