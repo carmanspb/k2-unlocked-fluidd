@@ -11,6 +11,7 @@ const { default: CfsCard } = (await import(cardModule)) as {
 }
 const { SocketActions } = (await import(socketModule)) as {
   SocketActions: {
+    printerGcodeScript(script: string): Promise<string>
     cfsSubmit(
       params: Moonraker.MethodParams<'printer.box.api.submit'>
     ): Promise<Moonraker.MethodResult<'printer.box.api.submit'>>
@@ -43,11 +44,17 @@ interface CfsCardInstance extends Vue {
   isLoaded(index: number): boolean
   openProfile(index: number): Promise<void>
   saveProfile(): Promise<void>
+  availableSettings: { field: keyof CfsPrinterStatus }[]
+  settingsError: string
+  setCfsSetting(setting: { field: keyof CfsPrinterStatus }, enabled: boolean): Promise<void>
 }
 
 function fixture() {
   const box: CfsPrinterStatus = {
     data_ready: true,
+    driver_ready: true,
+    runout_swap_enabled: false,
+    rfid_insert_reading_enabled: true,
     loaded_slot: 15,
     boxes: Array.from({ length: 4 }, (_, box) => ({
       address: box + 1,
@@ -105,6 +112,32 @@ function fixture() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('K2 Unlocked CFS card', () => {
+  it('changes supported CFS settings using printer status and reports rejected writes', async () => {
+    const { card, api, box } = fixture()
+    const request = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue('ok')
+    const [refill, insertion] = card.availableSettings
+    expect(card.availableSettings.map(setting => setting.field)).toEqual([
+      'runout_swap_enabled',
+      'rfid_insert_reading_enabled'
+    ])
+
+    api.active_request_id = 'test:1'
+    await card.setCfsSetting(refill, true)
+    expect(request).not.toHaveBeenCalled()
+
+    api.active_request_id = null
+    await card.setCfsSetting(refill, true)
+    expect(request).toHaveBeenLastCalledWith('_BOX_SET_RUNOUT_SWAP ENABLE=1')
+    expect(box.runout_swap_enabled).toBe(false)
+
+    request.mockRejectedValueOnce(new Error('Printer rejected the change'))
+    await card.setCfsSetting(insertion, false)
+    expect(request).toHaveBeenLastCalledWith('_BOX_SET_RFID_INSERT_READING ENABLE=0')
+    expect(card.settingsError).toContain('Settings.SaveFailed')
+    expect(box.rfid_insert_reading_enabled).toBe(true)
+    card.$destroy()
+  })
+
   it('requires API v1 and starts without a selected spool', () => {
     const { card, api } = fixture()
     expect(card.supportsCfs).toBe(true)
