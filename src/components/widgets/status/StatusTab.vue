@@ -61,7 +61,12 @@
         <v-col align-self="center">
           <!-- Visible dependent on knowing the file, message or mdAndDown -->
           <v-row
-            v-if="message || filename !== '' || (progressVisible && $vuetify.breakpoint.mdAndDown)"
+            v-if="
+              activityMessage ||
+              message ||
+              filename !== '' ||
+              (progressVisible && $vuetify.breakpoint.mdAndDown)
+            "
             no-gutters
           >
             <v-col>
@@ -73,7 +78,14 @@
               </status-label>
 
               <status-label
-                v-if="message"
+                v-if="activityMessage"
+                :label="$t('app.printer_activity.label')"
+              >
+                <span>{{ activityMessage }}</span>
+              </status-label>
+
+              <status-label
+                v-else-if="message"
                 :label="$t('app.general.label.m117')"
               >
                 <span>{{ message }}</span>
@@ -310,6 +322,19 @@ export default class StatusTab extends Mixins(StateMixin, FilesMixin, ToolheadMi
    */
   get filename(): string {
     return this.$typedState.printer.printer.print_stats?.filename ?? ''
+  }
+
+  get activityMessage(): string {
+    const activity = this.$typedState.printer.printer.display_status?.activity
+    if (!activity) return ''
+    if (activity.phase === 'soaking_bed' && activity.duration && activity.duration > 0) {
+      const seconds = Math.ceil(activity.duration)
+      return seconds % 60 === 0
+        ? this.$tc('app.printer_activity.soak_minutes', seconds / 60)
+        : this.$tc('app.printer_activity.soak_seconds', seconds)
+    }
+    const key = 'app.printer_activity.' + activity.phase
+    return this.$te(key, 'en') ? String(this.$t(key)) : ''
   }
 
   /**

@@ -287,6 +287,7 @@ declare namespace Klipper {
   export interface DisplayStatusState {
     progress: number
     message: string | null
+    activity?: { phase: string; duration: number | null } | null
   }
 
   export interface EndstopPhaseState {
