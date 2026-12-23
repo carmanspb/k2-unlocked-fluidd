@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import Vue, { type VueConstructor } from 'vue'
+import { mdiPencil } from '@mdi/js'
+import Vue, { type VNode, type VueConstructor } from 'vue'
 import type { CfsApiStatus, CfsMaterialPreset, CfsOperation, CfsPrinterStatus } from '../protocol'
 
 // Load the Vue SFC in Vite's runtime. The Node-only test TS project does not
@@ -22,6 +23,7 @@ const { SocketActions } = (await import(socketModule)) as {
 }
 
 interface CfsCardInstance extends Vue {
+  _render(): VNode
   profileReadOnly: boolean
   profileTemperature: number | null | undefined
   supportsCfs: boolean
@@ -41,6 +43,7 @@ interface CfsCardInstance extends Vue {
   select(index: number): void
   selectUnit(address: number): void
   submit(action: 'load' | 'unload' | 'rfid_refresh', index?: number): Promise<void>
+  slotFill(index: number, online: boolean): string
   slotColor(index: number, online: boolean): string | undefined
   isLoaded(index: number): boolean
   openProfile(index: number): Promise<void>
@@ -49,6 +52,10 @@ interface CfsCardInstance extends Vue {
   settingsError: string
   refillGroups: { material: string; color: string; slots: string[] }[]
   setCfsSetting(setting: { field: keyof CfsPrinterStatus }, enabled: boolean): Promise<void>
+}
+
+function descendants(node: VNode): VNode[] {
+  return [node, ...(node.componentOptions?.children ?? node.children ?? []).flatMap(descendants)]
 }
 
 function fixture() {
@@ -114,6 +121,58 @@ function fixture() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('K2 Unlocked CFS card', () => {
+  it('shrinks the colored winding with remaining filament and handles unknown or stale readings', () => {
+    const { card, box } = fixture()
+    const slot = box.slots[15]
+    for (const [percent, fill] of [
+      [0, '35%'],
+      [50, '50%'],
+      [100, '65%'],
+      [-10, '35%'],
+      [150, '65%'],
+      [null, '65%'],
+      [undefined, '65%'],
+      [NaN, '65%']
+    ] as const) {
+      slot.rfid_percent = percent
+      expect(card.slotFill(15, true)).toBe(fill)
+    }
+    slot.rfid_percent = 0
+    expect(card.slotFill(15, false)).toBe('65%')
+    box.data_ready = false
+    expect(card.slotFill(15, true)).toBe('65%')
+    box.data_ready = true
+    slot.present = false
+    expect(card.slotFill(15, true)).toBe('65%')
+    card.$destroy()
+  })
+
+  it('renders RFID beside the material type and keeps pencil buttons below all spools', () => {
+    const { card, box } = fixture()
+    card.selectUnit(4)
+    Object.assign(box.slots[15], { material: 'PLA', name: 'Hyper PLA', rfid_percent: 0 })
+    Object.assign(box.slots[16], { material: 'PLA', name: 'Hyper PLA', rfid_identified: true })
+    const nodes = descendants(card._render())
+    const materials = nodes.filter(node => node.data?.staticClass === 'cfs-material')
+    expect(materials).toHaveLength(5)
+    const identified = materials.filter(node =>
+      descendants(node).some(child =>
+        /cfs-?rfid-?icon/i.test(child.componentOptions?.tag ?? child.tag ?? '')
+      )
+    )
+    expect(identified).toHaveLength(2)
+    for (const node of identified) {
+      expect(
+        descendants(node)
+          .map(child => child.text ?? '')
+          .join('')
+          .trim()
+      ).toBe('PLA')
+    }
+    expect(nodes.filter(node => node.text?.trim() === mdiPencil)).toHaveLength(5)
+    card.$destroy()
+  })
+
   it('shows refills in slot order for matching material and color on online CFS units', () => {
     const { card, box } = fixture()
     for (const slot of box.slots) slot.present = false
