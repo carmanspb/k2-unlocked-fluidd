@@ -624,6 +624,9 @@ app:
       stepper_driver: >-
         %{name} Driver
     msg:
+      camera_viewer_limit: >-
+        Camera viewer limit reached — {used}/{limit} slots occupied.
+        Close another camera stream, then retry.
       password_changed: Password changed
       bed_screws_adjust: >-
         Click <b>Adjusted</b> if a significant adjustment is necessary on the current

@@ -124,6 +124,16 @@ export default class CameraMixin extends Vue {
     this.status = status
   }
 
+  @Emit('update:error')
+  updateError(message: string) {
+    return message
+  }
+
+  retryPlayback() {
+    this.stopPlayback()
+    this.startPlayback()
+  }
+
   @Emit('update:camera-name')
   updateCameraName(cameraName: string) {
     this.cameraName = cameraName

@@ -7,11 +7,13 @@
     <template v-if="cameraComponent">
       <component
         :is="cameraComponent"
+        v-show="!errorMessage"
         ref="component-instance"
         :camera="camera"
         :crossorigin="crossorigin"
         class="camera-image"
         @update:status="status = $event"
+        @update:error="errorMessage = $event"
         @update:camera-name="cameraName = $event"
         @update:camera-name-menu-items="cameraNameMenuItems = $event"
         @update:raw-camera-url="rawCameraUrl = $event"
@@ -20,6 +22,20 @@
       />
     </template>
     <div v-else> Camera service not supported! </div>
+
+    <div
+      v-if="errorMessage"
+      class="camera-error pa-6 text-center white--text"
+      role="status"
+    >
+      <p class="text-pre-wrap">{{ errorMessage }}</p>
+      <app-btn
+        color="primary"
+        @click.stop="componentInstance.retryPlayback()"
+      >
+        {{ $t('app.general.btn.retry') }}
+      </app-btn>
+    </div>
 
     <template v-if="cameraName || camera.name">
       <v-menu
@@ -161,6 +177,7 @@ export default class CameraItem extends Mixins(StateMixin) {
   }
 
   status: CameraConnectionStatus = 'disconnected'
+  errorMessage = ''
   rawCameraUrl = ''
   framesPerSecond = ''
   cameraName = ''
@@ -173,6 +190,7 @@ export default class CameraItem extends Mixins(StateMixin) {
   @Watch('camera')
   onCamera() {
     this.status = 'disconnected'
+    this.errorMessage = ''
     this.rawCameraUrl = ''
     this.framesPerSecond = ''
     this.cameraName = ''
@@ -198,7 +216,7 @@ export default class CameraItem extends Mixins(StateMixin) {
   get cameraNameAndStatus() {
     const cameraName = this.cameraName || this.camera.name
 
-    if (this.status !== 'connected') {
+    if (this.status !== 'connected' && !this.errorMessage) {
       return `${cameraName} (${this.status})`
     }
 
@@ -231,6 +249,16 @@ iframe.camera-image {
   position: relative;
   background: rgba(0, 0, 0, 1);
   min-height: 70px;
+}
+
+.camera-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  background: #121212;
+  white-space: normal;
 }
 
 .camera-name,
