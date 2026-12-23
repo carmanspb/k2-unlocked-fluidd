@@ -39,13 +39,15 @@ export default class WebrtcGo2RtcCamera extends Mixins(CameraMixin) {
   ws: WebSocket | null = null
   playbackAbortController: AbortController | null = null
   sleepAbortController: AbortController | null = null
+  viewerLimitReached = false
 
   // adapted from https://github.com/AlexxIT/go2rtc/blob/d7cdc8b3b07f6fbff7daae2736377de98444b962/www/video-rtc.js
 
   loadStream() {
+    if (this.viewerLimitReached) return
+
     try {
-      this.pc?.close()
-      this.ws?.close()
+      this.closeConnections()
 
       const abortControllerSignal = this.playbackAbortController?.signal
 
@@ -83,48 +85,54 @@ export default class WebrtcGo2RtcCamera extends Mixins(CameraMixin) {
     }
 
     this.pc = markRaw(new RTCPeerConnection(config))
+    const pc = this.pc
+    const ws = this.ws
 
     this.pc.onicecandidate = ev => {
-      if (!ev.candidate) return
+      if (!ev.candidate || ws?.readyState !== WebSocket.OPEN) return
 
       const msg: Go2RtcMessage = {
         type: 'webrtc/candidate',
         value: ev.candidate.toJSON().candidate
       }
 
-      this.ws?.send(JSON.stringify(msg))
+      ws.send(JSON.stringify(msg))
     }
 
-    this.pc.onconnectionstatechange = () => {
-      switch (this.pc?.connectionState) {
-        case 'connected': {
-          const tracks = this.pc
-            .getTransceivers()
-            .filter(tr => tr.direction === 'recvonly')
-            .map(tr => tr.receiver.track)
-
-          this.cameraVideo.srcObject = new MediaStream(tracks)
-
-          break
-        }
-        case 'failed':
-        case 'disconnected':
-          this.loadStream()
-      }
-    }
+    this.pc.onconnectionstatechange = this.onPeerConnectionStateChange
 
     this.pc.addTransceiver('video', { direction: 'recvonly' })
 
-    const offer = await this.pc.createOffer()
-
-    await this.pc.setLocalDescription(offer)
-
-    const msg: Go2RtcMessage = {
-      type: 'webrtc/offer',
-      value: offer.sdp
+    try {
+      const offer = await pc.createOffer()
+      if (pc !== this.pc || this.viewerLimitReached) return
+      await pc.setLocalDescription(offer)
+      if (pc !== this.pc || this.viewerLimitReached || ws?.readyState !== WebSocket.OPEN) return
+      ws.send(JSON.stringify({ type: 'webrtc/offer', value: offer.sdp }))
+    } catch (error) {
+      if (!this.viewerLimitReached && pc === this.pc) {
+        consola.warn('[WebrtcGo2RtcCamera] failed to create offer', error)
+      }
     }
+  }
 
-    this.ws?.send(JSON.stringify(msg))
+  onPeerConnectionStateChange() {
+    if (this.viewerLimitReached) return
+
+    switch (this.pc?.connectionState) {
+      case 'connected': {
+        const tracks = this.pc
+          .getTransceivers()
+          .filter(tr => tr.direction === 'recvonly')
+          .map(tr => tr.receiver.track)
+
+        this.cameraVideo.srcObject = new MediaStream(tracks)
+        break
+      }
+      case 'failed':
+      case 'disconnected':
+        this.loadStream()
+    }
   }
 
   async onWebSocketMessage(ev: MessageEvent) {
@@ -148,6 +156,7 @@ export default class WebrtcGo2RtcCamera extends Mixins(CameraMixin) {
         break
 
       case 'error':
+        this.handleViewerLimit(msg.value)
         consola.error(`[WebrtcGo2RtcCamera] ${msg.value}`)
         this.updateStatus('error')
         this.pc?.close()
@@ -155,6 +164,8 @@ export default class WebrtcGo2RtcCamera extends Mixins(CameraMixin) {
   }
 
   async onWebSocketClose(ev: CloseEvent) {
+    if (this.viewerLimitReached) return
+
     if (!ev.wasClean) {
       this.updateStatus('error')
 
@@ -181,12 +192,58 @@ export default class WebrtcGo2RtcCamera extends Mixins(CameraMixin) {
   }
 
   startPlayback() {
+    if (this.viewerLimitReached) return
+
+    this.playbackAbortController?.abort()
     this.playbackAbortController = new AbortController()
 
     this.loadStream()
   }
 
+  handleViewerLimit(message: unknown) {
+    if (typeof message !== 'string') return
+    const match = message.match(/^Camera viewer limit reached: (\d+) of (\d+) slots in use\./)
+    if (!match) return
+
+    this.viewerLimitReached = true
+    this.sleepAbortController?.abort()
+    this.updateError(
+      this.$t('app.general.msg.camera_viewer_limit', { used: match[1], limit: match[2] }).toString()
+    )
+  }
+
+  retryPlayback() {
+    this.viewerLimitReached = false
+    this.updateError('')
+    this.stopPlayback()
+    this.startPlayback()
+  }
+
+  onCamera() {
+    this.viewerLimitReached = false
+    this.updateError('')
+    this.stopPlayback()
+    this.checkPlayback()
+  }
+
+  closeConnections() {
+    if (this.pc) {
+      this.pc.onicecandidate = null
+      this.pc.onconnectionstatechange = null
+      this.pc.close()
+      this.pc = null
+    }
+    if (this.ws) {
+      this.ws.onopen = null
+      this.ws.onmessage = null
+      this.ws.onclose = null
+      this.ws.close()
+      this.ws = null
+    }
+  }
+
   stopPlayback() {
+    this.sleepAbortController?.abort()
     this.playbackAbortController?.abort()
     this.playbackAbortController = null
     this.updateStatus('disconnected')
@@ -194,11 +251,8 @@ export default class WebrtcGo2RtcCamera extends Mixins(CameraMixin) {
       this.pc.getSenders().forEach(sender => {
         sender.track?.stop()
       })
-      this.pc.close()
-      this.pc = null
     }
-    this.ws?.close()
-    this.ws = null
+    this.closeConnections()
     this.cameraVideo.src = ''
     this.cameraVideo.srcObject = null
   }
