@@ -22,6 +22,7 @@ const { SocketActions } = (await import(socketModule)) as {
 }
 
 interface CfsCardInstance extends Vue {
+  profileReadOnly: boolean
   profileTemperature: number | null | undefined
   supportsCfs: boolean
   filteredMaterials: (CfsMaterialPreset & { id: string })[]
@@ -422,7 +423,7 @@ describe('K2 Unlocked CFS card', () => {
   })
 
   it('reads RFID without writing it and saves a manual spool profile by revision', async () => {
-    const { card } = fixture()
+    const { card, box } = fixture()
     const profile = { material: 'PETG', color: 'E0FF23', brand: '', name: '' }
     const emit = vi.spyOn(SocketActions, 'cfsProfile').mockImplementation(async ({ request }) => ({
       ok: true,
@@ -432,6 +433,7 @@ describe('K2 Unlocked CFS card', () => {
       profile
     }))
 
+    box.slots[16].rfid_identified = true
     await card.openProfile(16)
     card.profilePage = 'color'
     card.profile = null
@@ -444,6 +446,12 @@ describe('K2 Unlocked CFS card', () => {
     expect(emit).toHaveBeenCalledTimes(1)
 
     await card.openProfile(16)
+    Vue.set(box, 'print_locked_slots', [16])
+    expect(card.profileReadOnly).toBe(true)
+    await card.saveProfile()
+    expect(emit).toHaveBeenCalledTimes(2)
+    Vue.set(box, 'print_locked_slots', [15])
+    expect(card.profileReadOnly).toBe(false)
     await card.saveProfile()
     expect(emit).toHaveBeenLastCalledWith({
       request: {

@@ -151,19 +151,27 @@
               class="cfs-material"
               :title="slotLabel(externalSlot, true)"
             >
+              <v-icon
+                v-if="externalSlot.rfid_identified"
+                small
+                class="mr-1"
+                :title="$t('app.cfs.RfidIdentified')"
+              >
+                {{ mdiNfc }}
+              </v-icon>
               {{ slotLabel(externalSlot, true) }}
             </span>
           </v-btn>
           <v-btn
             icon
             small
-            :aria-label="$t('app.cfs.Edit')"
-            :title="$t('app.cfs.Edit')"
+            :aria-label="$t(externalProfileLocked ? 'app.cfs.ViewSpoolDetails' : 'app.cfs.Edit')"
+            :title="$t(externalProfileLocked ? 'app.cfs.ViewSpoolDetails' : 'app.cfs.Edit')"
             :disabled="!canReadProfile(externalSlot.index)"
             @click="openProfile(externalSlot.index)"
           >
             <v-icon small>
-              {{ mdiPencil }}
+              {{ externalProfileLocked ? mdiEyeOutline : mdiPencil }}
             </v-icon>
           </v-btn>
         </div>
@@ -469,13 +477,13 @@
               >
                 <v-list-item
                   :disabled="pending"
-                  @click="!profile.readOnly && (profilePage = 'material')"
+                  @click="!profileReadOnly && (profilePage = 'material')"
                 >
                   <v-list-item-content>{{ $t('app.cfs.Material') }}</v-list-item-content>
                   <v-list-item-action class="my-0 d-flex flex-row align-center">
                     {{ profile.values.material || '—' }}
                     <v-icon
-                      v-if="!profile.readOnly"
+                      v-if="!profileReadOnly"
                       class="ml-2"
                     >
                       {{ mdiChevronRight }}
@@ -484,7 +492,7 @@
                 </v-list-item>
                 <v-list-item
                   :disabled="pending"
-                  @click="!profile.readOnly && (profilePage = 'color')"
+                  @click="!profileReadOnly && (profilePage = 'color')"
                 >
                   <v-list-item-content>{{ $t('app.cfs.FilamentColor') }}</v-list-item-content>
                   <v-list-item-action class="my-0 d-flex flex-row align-center">
@@ -493,7 +501,7 @@
                       :style="{ backgroundColor: profileColor }"
                     />
                     <v-icon
-                      v-if="!profile.readOnly"
+                      v-if="!profileReadOnly"
                       class="ml-2"
                     >
                       {{ mdiChevronRight }}
@@ -574,11 +582,11 @@
               :disabled="pending"
               @click="profile = null"
             >
-              {{ $t(profile.readOnly ? 'app.general.btn.close' : 'app.general.btn.cancel') }}
+              {{ $t(profileReadOnly ? 'app.general.btn.close' : 'app.general.btn.cancel') }}
             </v-btn>
             <v-spacer />
             <v-btn
-              v-if="!profile.readOnly"
+              v-if="!profileReadOnly"
               text
               :disabled="pending"
               @click="resetProfile"
@@ -586,7 +594,7 @@
               {{ $t('app.cfs.Reset') }}
             </v-btn>
             <v-btn
-              v-if="!profile.readOnly"
+              v-if="!profileReadOnly"
               color="primary"
               :disabled="pending || (!!profile.values.color && !profileColor)"
               @click="saveProfile"
@@ -619,6 +627,7 @@ import {
   mdiCog,
   mdiEyeOutline,
   mdiMulticast,
+  mdiNfc,
   mdiPencil,
   mdiPrinter3dNozzle,
   mdiRefresh,
@@ -681,6 +690,7 @@ type CfsSetting = (typeof cfsSettings)[number]
 export default class CfsCard extends Mixins(StateMixin) {
   slotLetters = ['A', 'B', 'C', 'D']
   mdiMulticast = mdiMulticast
+  mdiNfc = mdiNfc
   mdiCog = mdiCog
   mdiEyeOutline = mdiEyeOutline
   mdiPencil = mdiPencil
@@ -914,6 +924,7 @@ export default class CfsCard extends Mixins(StateMixin) {
     if (!online || !this.box.data_ready) return String(this.$t('app.cfs.Unavailable'))
     if (!slot?.present) return String(this.$t('app.cfs.Empty'))
 
+    if (slot.external && slot.rfid_identified && slot.name) return slot.name
     return slot.material || slot.name || String(this.$t('app.cfs.Filament'))
   }
 
@@ -1003,6 +1014,19 @@ export default class CfsCard extends Mixins(StateMixin) {
 
   isLoaded(index: number) {
     return this.box.data_ready && this.box.loaded_slot === index
+  }
+
+  get externalProfileLocked(): boolean {
+    const locks = this.box.print_locked_slots
+    const slot = this.externalSlot
+    return !!slot && (locks === null || locks?.includes(slot.index) === true)
+  }
+
+  get profileReadOnly(): boolean {
+    return (
+      !!this.profile &&
+      (this.profile.readOnly || (this.profile.slot === 'external' && this.externalProfileLocked))
+    )
   }
 
   isRfid(index: number) {
@@ -1105,7 +1129,7 @@ export default class CfsCard extends Mixins(StateMixin) {
   }
 
   chooseMaterial(preset: CfsMaterialPreset) {
-    if (!this.profile || this.profile.readOnly) return
+    if (!this.profile || this.profileReadOnly) return
     const values = this.profile.values
     values.material = preset.material
     values.name = preset.name === preset.material ? '' : preset.name
@@ -1117,7 +1141,7 @@ export default class CfsCard extends Mixins(StateMixin) {
   }
 
   resetProfile() {
-    if (!this.profile || this.profile.readOnly) return
+    if (!this.profile || this.profileReadOnly) return
     this.profile.values = {
       material: '',
       color: '',
@@ -1161,7 +1185,7 @@ export default class CfsCard extends Mixins(StateMixin) {
 
   async saveProfile() {
     const profile = this.profile
-    if (!profile || profile.readOnly || this.pending || !this.cfsConnected) return
+    if (!profile || this.profileReadOnly || this.pending || !this.cfsConnected) return
     if (profile.topology !== this.api.topology || profile.session !== this.api.session_id) {
       this.error = String(this.$t('app.cfs.ProfileUnavailable'))
       return

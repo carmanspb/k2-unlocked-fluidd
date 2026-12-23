@@ -211,6 +211,7 @@ app:
     RefreshSlot: "Refresh RFID for {slot}"
     Reset: "Reset"
     RfidCancelPending: "Cancellation requested. Waiting for the CFS reader to finish."
+    RfidIdentified: "Identified by RFID"
     Save: "Save"
     Settings:
       AutoRefill: "Auto refill"
@@ -231,6 +232,7 @@ app:
       waiting_for_user: "Needs attention"
     Unavailable: "Unavailable"
     ViewRfid: "View RFID filament"
+    ViewSpoolDetails: "View spool details"
     Waiting: "Waiting for live CFS status."
   chart:
     label:
