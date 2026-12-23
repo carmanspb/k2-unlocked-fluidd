@@ -7,7 +7,7 @@
   >
     <v-card-text
       v-if="supportsCfs"
-      class="pt-1"
+      class="pt-1 px-2"
     >
       <v-alert
         v-if="!box.data_ready"
@@ -131,7 +131,10 @@
               <span
                 class="cfs-spool"
                 :class="spoolActivity(externalSlot.index)"
-                :style="{ '--spool-color': slotColor(externalSlot.index, true) }"
+                :style="{
+                  '--spool-color': slotColor(externalSlot.index, true),
+                  '--spool-fill': slotFill(externalSlot.index, true)
+                }"
                 aria-hidden="true"
               />
               <span
@@ -151,15 +154,10 @@
               class="cfs-material"
               :title="slotLabel(externalSlot, true)"
             >
-              <v-icon
-                v-if="externalSlot.rfid_identified"
-                small
-                class="mr-1"
-                :title="$t('app.cfs.RfidIdentified')"
-              >
-                {{ mdiNfc }}
-              </v-icon>
-              {{ slotLabel(externalSlot, true) }}
+              <cfs-rfid-icon
+                v-if="box.data_ready && externalSlot.present && externalSlot.rfid_identified"
+              />
+              <span class="cfs-material-text">{{ slotLabel(externalSlot, true) }}</span>
             </span>
           </v-btn>
           <v-btn
@@ -171,7 +169,7 @@
             @click="openProfile(externalSlot.index)"
           >
             <v-icon small>
-              {{ externalProfileLocked ? mdiEyeOutline : mdiPencil }}
+              {{ mdiPencil }}
             </v-icon>
           </v-btn>
         </div>
@@ -231,7 +229,10 @@
                           !visibleUnit.online || !box.data_ready || !slotByIndex[index]?.present
                       }
                     ]"
-                    :style="{ '--spool-color': slotColor(index, visibleUnit.online) }"
+                    :style="{
+                      '--spool-color': slotColor(index, visibleUnit.online),
+                      '--spool-fill': slotFill(index, visibleUnit.online)
+                    }"
                     aria-hidden="true"
                   />
                   <span
@@ -253,7 +254,10 @@
                     slotByIndex[index]?.name || slotLabel(slotByIndex[index], visibleUnit.online)
                   "
                 >
-                  {{ slotLabel(slotByIndex[index], visibleUnit.online) }}
+                  <cfs-rfid-icon v-if="visibleUnit.online && isRfid(index)" />
+                  <span class="cfs-material-text">{{
+                    slotLabel(slotByIndex[index], visibleUnit.online)
+                  }}</span>
                 </span>
               </v-btn>
               <v-btn
@@ -265,7 +269,7 @@
                 @click="openProfile(index)"
               >
                 <v-icon small>
-                  {{ isRfid(index) ? mdiEyeOutline : mdiPencil }}
+                  {{ mdiPencil }}
                 </v-icon>
               </v-btn>
             </div>
@@ -625,9 +629,7 @@ import {
   mdiArrowRight,
   mdiChevronRight,
   mdiCog,
-  mdiEyeOutline,
   mdiMulticast,
-  mdiNfc,
   mdiPencil,
   mdiPrinter3dNozzle,
   mdiRefresh,
@@ -637,6 +639,7 @@ import {
 import { Component, Mixins, Watch } from 'vue-property-decorator'
 import { SocketActions } from '@/api/socketActions'
 import StateMixin from '@/mixins/state'
+import CfsRfidIcon from './CfsRfidIcon.vue'
 import { spoolColor } from './protocol'
 import type {
   CfsAction,
@@ -686,13 +689,11 @@ const cfsSettings = [
 
 type CfsSetting = (typeof cfsSettings)[number]
 
-@Component
+@Component({ components: { CfsRfidIcon } })
 export default class CfsCard extends Mixins(StateMixin) {
   slotLetters = ['A', 'B', 'C', 'D']
   mdiMulticast = mdiMulticast
-  mdiNfc = mdiNfc
   mdiCog = mdiCog
-  mdiEyeOutline = mdiEyeOutline
   mdiPencil = mdiPencil
   mdiPrinter3dNozzle = mdiPrinter3dNozzle
   mdiRefresh = mdiRefresh
@@ -920,11 +921,19 @@ export default class CfsCard extends Mixins(StateMixin) {
     return online && this.box.data_ready && slot?.present ? spoolColor(slot.color) : undefined
   }
 
+  slotFill(index: number, online: boolean) {
+    const slot = this.slotByIndex[index]
+    const percent = online && this.box.data_ready && slot?.present ? slot.rfid_percent : null
+    const remaining =
+      percent != null && Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 100
+    // The colored winding grows from the hub (35%) to the flange (65%).
+    return `${35 + remaining * 0.3}%`
+  }
+
   slotLabel(slot: CfsSlot | undefined, online: boolean) {
     if (!online || !this.box.data_ready) return String(this.$t('app.cfs.Unavailable'))
     if (!slot?.present) return String(this.$t('app.cfs.Empty'))
 
-    if (slot.external && slot.rfid_identified && slot.name) return slot.name
     return slot.material || slot.name || String(this.$t('app.cfs.Filament'))
   }
 
@@ -1403,7 +1412,7 @@ export default class CfsCard extends Mixins(StateMixin) {
   flex: 1;
   min-width: 0;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3px;
+  gap: 2px;
   padding: 4px;
   border: 1px solid rgba(128, 128, 128, 0.35);
   border-radius: 9px 9px 5px 5px;
@@ -1411,6 +1420,7 @@ export default class CfsCard extends Mixins(StateMixin) {
 }
 
 .cfs-slot.v-btn {
+  width: 100%;
   min-width: 0;
   height: auto;
   min-height: 86px;
@@ -1427,7 +1437,7 @@ export default class CfsCard extends Mixins(StateMixin) {
 
 .cfs-spool-preview {
   position: relative;
-  width: min(38px, 86%);
+  width: min(64px, 90%);
   margin: 3px auto 5px;
 }
 
@@ -1444,8 +1454,8 @@ export default class CfsCard extends Mixins(StateMixin) {
     #15171b 0 15%,
     #a7aeb8 16% 22%,
     #363c45 23% 35%,
-    var(--spool-color) 36% 65%,
-    #22262c 66% 76%,
+    var(--spool-color) 35% var(--spool-fill, 65%),
+    #22262c var(--spool-fill, 65%) 76%,
     #6c7480 77% 83%,
     #353a42 84%
   );
@@ -1494,13 +1504,22 @@ export default class CfsCard extends Mixins(StateMixin) {
 }
 
 .cfs-material {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
   max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  letter-spacing: normal;
   line-height: 1.2;
   text-align: center;
-  font-size: 0.7rem;
+  font-size: 0.65rem;
 }
+.cfs-material-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cfs-profile-list .v-list-item {
   border: 1px solid #80808055;
   border-radius: 6px;
