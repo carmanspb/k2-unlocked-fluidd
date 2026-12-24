@@ -429,6 +429,30 @@ describe('K2 Unlocked CFS card', () => {
     card.$destroy()
   })
 
+  it.each([false, true])(
+    'keeps external-only spool actions available when loaded is %s',
+    loaded => {
+      const { card, box } = fixture()
+      box.boxes = []
+      box.slots = box.slots.filter(slot => slot.external)
+      box.slots[0].loaded = loaded
+      box.loaded_slot = loaded ? 16 : null
+      card.select(16)
+
+      const nodes = descendants(card._render())
+      const button = (action: string) =>
+        nodes.find(node =>
+          node.componentOptions?.children?.some(
+            child => child.text?.trim() === 'app.cfs.Actions.' + action
+          )
+        )
+      expect(button('load')?.componentOptions?.propsData).toMatchObject({ disabled: loaded })
+      expect(button('unload')?.componentOptions?.propsData).toMatchObject({ disabled: !loaded })
+      expect(nodes.some(node => node.data?.staticClass?.includes('cfs-readings'))).toBe(false)
+      card.$destroy()
+    }
+  )
+
   it('routes Load and Unload to the selected physical slot across CFS units', async () => {
     const { card, box } = fixture()
     const emit = vi.spyOn(SocketActions, 'cfsSubmit').mockResolvedValue({

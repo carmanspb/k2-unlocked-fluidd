@@ -278,10 +278,7 @@
           </div>
         </div>
       </div>
-      <div
-        v-if="visibleUnit"
-        class="cfs-toolbar mb-2"
-      >
+      <div class="cfs-toolbar mb-2">
         <div class="cfs-actions d-flex align-center">
           <v-btn
             class="px-1 px-sm-3"
@@ -304,6 +301,7 @@
             {{ $t('app.cfs.Actions.unload') }}
           </v-btn>
           <v-dialog
+            v-if="visibleUnit"
             v-model="settingsOpen"
             class="d-flex align-center"
             max-width="460"
@@ -406,7 +404,10 @@
             </v-card>
           </v-dialog>
         </div>
-        <div class="cfs-readings text-body-2 font-weight-medium">
+        <div
+          v-if="visibleUnit"
+          class="cfs-readings text-body-2 font-weight-medium"
+        >
           <span v-if="!visibleUnit.online">{{ $t('app.cfs.Offline') }}</span>
           <template v-else>
             <span
