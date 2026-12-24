@@ -226,7 +226,9 @@
                       spoolActivity(index),
                       {
                         'cfs-spool-empty':
-                          !visibleUnit.online || !box.data_ready || !slotByIndex[index]?.present
+                          !visibleUnit.online ||
+                          (!slotByIndex[index]?.rfid_reading &&
+                            (!box.data_ready || !slotByIndex[index]?.present))
                       }
                     ]"
                     :style="{
@@ -1013,7 +1015,19 @@ export default class CfsCard extends Mixins(StateMixin) {
   }
 
   spoolActivity(index: number): string | undefined {
-    if (!this.operationRunning || this.operationSlotIndex !== index) return undefined
+    if (this.slotByIndex[index]?.rfid_reading) return 'cfs-spool-feeding'
+    // Print tool changes run directly in Klipper without a box_api request.
+    const driver = this.box.operation
+    if (!this.operationRunning) {
+      if (!this.box.data_ready || driver?.state !== 'running') return undefined
+      const step = driver.steps?.find(step => step.state === 'active')?.name
+      if (step === 'unload' && driver.source === index) return 'cfs-spool-retracting'
+      if ((step === 'load' || step === 'purge') && driver.target === index) {
+        return 'cfs-spool-feeding'
+      }
+      return undefined
+    }
+    if (this.operationSlotIndex !== index) return undefined
     if (this.filamentStep === 'unload') return 'cfs-spool-retracting'
     if (this.readingRfid || this.filamentStep === 'load' || this.filamentStep === 'purge') {
       return 'cfs-spool-feeding'

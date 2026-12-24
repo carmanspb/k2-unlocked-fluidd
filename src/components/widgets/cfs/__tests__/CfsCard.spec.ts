@@ -267,6 +267,49 @@ describe('K2 Unlocked CFS card', () => {
     card.$destroy()
   })
 
+  it('animates simultaneous startup reads and a later insertion without a request', () => {
+    const { card, box } = fixture()
+    box.data_ready = false
+    box.slots[0].rfid_reading = true
+    box.slots[1].rfid_reading = true
+    expect(card.spoolActivity(0)).toBe('cfs-spool-feeding')
+    expect(card.spoolActivity(1)).toBe('cfs-spool-feeding')
+    expect(card.spoolActivity(2)).toBeUndefined()
+    box.data_ready = true
+    box.slots[0].rfid_reading = false
+    box.slots[1].rfid_reading = false
+    box.slots[15].rfid_reading = true
+    expect(card.spoolActivity(0)).toBeUndefined()
+    expect(card.spoolActivity(15)).toBe('cfs-spool-feeding')
+    box.slots[15].rfid_reading = false
+    expect(card.spoolActivity(15)).toBeUndefined()
+    card.$destroy()
+  })
+
+  it('follows the driver during a tool change without an API request', () => {
+    const { card, box } = fixture()
+    box.operation = {
+      state: 'running',
+      message: null,
+      source: 0,
+      target: 15,
+      steps: [{ name: 'unload', state: 'active' }]
+    }
+    expect(card.spoolActivity(0)).toBe('cfs-spool-retracting')
+    expect(card.spoolActivity(15)).toBeUndefined()
+    box.operation.steps = [{ name: 'load', state: 'active' }]
+    expect(card.spoolActivity(0)).toBeUndefined()
+    expect(card.spoolActivity(15)).toBe('cfs-spool-feeding')
+    box.operation.steps = [{ name: 'purge', state: 'active' }]
+    expect(card.spoolActivity(15)).toBe('cfs-spool-feeding')
+    box.operation.state = 'failed'
+    expect(card.spoolActivity(15)).toBeUndefined()
+    box.operation.state = 'running'
+    box.operation.target = null
+    expect(card.spoolActivity(15)).toBeUndefined()
+    card.$destroy()
+  })
+
   it('animates the spool that is feeding or retracting during a filament change', () => {
     const { card, api } = fixture()
     api.active_request_id = 'test:1'
