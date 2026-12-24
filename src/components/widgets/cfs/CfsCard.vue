@@ -226,7 +226,9 @@
                       spoolActivity(index),
                       {
                         'cfs-spool-empty':
-                          !visibleUnit.online || !box.data_ready || !slotByIndex[index]?.present
+                          !visibleUnit.online ||
+                          (!slotByIndex[index]?.rfid_reading &&
+                            (!box.data_ready || !slotByIndex[index]?.present))
                       }
                     ]"
                     :style="{
@@ -1013,6 +1015,7 @@ export default class CfsCard extends Mixins(StateMixin) {
   }
 
   spoolActivity(index: number): string | undefined {
+    if (this.slotByIndex[index]?.rfid_reading) return 'cfs-spool-feeding'
     // Print tool changes run directly in Klipper without a box_api request.
     const driver = this.box.operation
     if (!this.operationRunning) {
