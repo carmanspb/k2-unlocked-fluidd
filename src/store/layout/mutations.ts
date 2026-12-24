@@ -1,7 +1,7 @@
 import Vue from 'vue'
 import type { MutationTree } from 'vuex'
 import type { DiagnosticsCardContainer } from '../diagnostics/types'
-import { createState } from './state'
+import { createState, defaultDashboardLayout } from './state'
 import type { LayoutConfig, LayoutState, LayoutContainer } from './types'
 
 export const mutations = {
@@ -42,7 +42,7 @@ export const mutations = {
         const migratableLayoutKey = migratableLayoutKeys.find(key => layoutKey.startsWith(key))
 
         if (migratableLayoutKey) {
-          const defaultLayout = defaultLayouts[migratableLayoutKey]
+          const defaultLayout = defaultDashboardLayout(migratableLayoutKey)
           const defaultComponentIds = new Set(
             Object.values(defaultLayout)
               .flat()
@@ -86,6 +86,10 @@ export const mutations = {
 
       Object.assign(state, payload)
     }
+  },
+
+  setResetDashboardDefault(state) {
+    Vue.delete(state.layouts, 'dashboard')
   },
 
   setLayoutChange(state, payload: { name: string; value: LayoutContainer }) {

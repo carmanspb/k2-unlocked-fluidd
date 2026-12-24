@@ -2,7 +2,7 @@
   <v-row :dense="$vuetify.breakpoint.smAndDown">
     <v-col
       cols="12"
-      md="8"
+      :md="supportsTimelapseControls ? 8 : 12"
     >
       <collapsable-card
         :title="$t('app.general.title.timelapse')"
@@ -18,6 +18,7 @@
     </v-col>
 
     <v-col
+      v-if="supportsTimelapseControls"
       cols="12"
       md="4"
     >
@@ -33,7 +34,7 @@
     </v-col>
 
     <timelapse-render-settings-dialog
-      v-if="renderDialogOpen"
+      v-if="supportsTimelapseControls && renderDialogOpen"
       v-model="renderDialogOpen"
       :renderable="renderDialogRenderable"
     />
@@ -59,6 +60,10 @@ import StateMixin from '@/mixins/state'
 export default class Timelapse extends Mixins(StateMixin) {
   renderDialogOpen = false
   renderDialogRenderable = false
+
+  get supportsTimelapseControls(): boolean {
+    return this.$typedGetters['server/componentSupport']('timelapse')
+  }
 
   openRenderDialog(renderable = false) {
     this.renderDialogRenderable = renderable

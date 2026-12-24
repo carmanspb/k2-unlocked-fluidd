@@ -1,4 +1,12 @@
 app:
+  k2_print_controls:
+    title: Print controls
+    bed_debris: Bed debris detection
+    failed_print: Failed print detection
+    no_extrusion: No-extrusion detection
+    timelapse: Timelapse recording
+    unavailable: Unavailable
+    save_failed: Could not save setting
   afc:
     AfcSettings: "AFC-Settings"
     BedTemp: "Bed Temp"
@@ -157,6 +165,7 @@ app:
     BoxHumidity: "Humidity {value}%"
     BoxTemperature: "Temperature {value} °C"
     CancelOperation: "Cancel operation"
+    CancelRfidAfterScan: "Cancel after scan"
     CheckFilament: "Check the current filament state before sending another command."
     ChooseColor: "Choose color"
     ChooseMaterial: "Choose material"
@@ -173,9 +182,22 @@ app:
     PrintMappingUnavailable: "CFS print mapping is unavailable on this printer."
     RetryMetadata: "Retry file metadata"
     StartPrint: "Start print"
+    StartWithoutCfs: "Start without CFS"
+    NoFilamentMetadata: "This file has no filament metadata. Start it without assigning a CFS slot."
+    LoadExternalSpool: "Load filament from the spool holder before starting this print."
     UnknownMaterial: "Material not specified"
     Filament: "Filament"
     FilamentColor: "Color"
+    FilamentSteps:
+      cut: "Cutting filament"
+      heat: "Heating nozzle"
+      insert: "Insert filament"
+      load: "Feeding filament"
+      pull: "Pull out filament"
+      purge: "Purging filament"
+      return: "Returning to position"
+      temperature: "Adjusting nozzle temperature"
+      unload: "Retracting filament"
     Headline: "Creality Filament System"
     Loaded: "Loaded"
     Material: "Material"
@@ -184,10 +206,21 @@ app:
     Offline: "Offline"
     Other: "Other"
     ProfileUnavailable: "Filament details are unavailable. Reopen the spool to try again."
+    ReadingRfid: "Reading tag"
     Recovery: "Filament recovery requires attention."
     RefreshSlot: "Refresh RFID for {slot}"
     Reset: "Reset"
+    RfidCancelPending: "Cancellation requested. Waiting for the CFS reader to finish."
+    RfidIdentified: "Identified by RFID"
     Save: "Save"
+    Settings:
+      AutoRefill: "Auto refill"
+      NoMatchingSpools: "No matching spools"
+      ReadAtStartup: "Read RFID at startup"
+      ReadOnInsertion: "Read RFID on insertion"
+      RefillMatchingHint: "Load at least two spools with the same material and color for auto refill."
+      SaveFailed: "Could not save the CFS setting."
+      Title: "CFS settings"
     Slot: "Slot {slot}"
     States:
       accepted: "Queued"
@@ -199,6 +232,7 @@ app:
       waiting_for_user: "Needs attention"
     Unavailable: "Unavailable"
     ViewRfid: "View RFID filament"
+    ViewSpoolDetails: "View spool details"
     Waiting: "Waiting for live CFS status."
   chart:
     label:
@@ -590,6 +624,9 @@ app:
       stepper_driver: >-
         %{name} Driver
     msg:
+      camera_viewer_limit: >-
+        Camera viewer limit reached — {used}/{limit} slots occupied.
+        Close another camera stream, then retry.
       password_changed: Password changed
       bed_screws_adjust: >-
         Click <b>Adjusted</b> if a significant adjustment is necessary on the current
@@ -815,6 +852,46 @@ app:
       possible_print_failure: This may lead to a failed print
     url:
       stepper_driver_overheating: '%{klipperDomain}/TMC_Drivers.html#tmc-reports-error-ot1overtemperror'
+  printer_activity:
+    adjusting_belts: "Adjusting belt tension"
+    calibrating_heater: "Calibrating heater"
+    canceling_print: "Canceling print"
+    chamber_assist: "Using the bed heater to help warm the chamber"
+    changing_filament: "Changing filament"
+    cleaning_nozzle: "Cleaning nozzle"
+    cooling_bed: "Waiting for the bed to cool to print temperature"
+    cooling_nozzle: "Waiting for the nozzle to cool"
+    cooling_nozzle_to_probe: "Cooling nozzle before probing"
+    cutting_filament: "Cutting filament"
+    finishing_print: "Finishing print"
+    heating_bed: "Heating the bed"
+    heating_chamber: "Heating the chamber"
+    heating_nozzle: "Heating the nozzle"
+    homing: "Homing"
+    idle_custom: "Idle timeout. Configured idle actions ran."
+    idle_paused: "Idle timeout. Nozzle heater off until you resume."
+    idle_shutdown: "Idle timeout. Motors and heaters are off."
+    inserting_filament: "Waiting for filament to be inserted"
+    label: "Activity"
+    leveling_bed: "Leveling the bed"
+    loading_filament: "Loading filament"
+    measuring_bed: "Measuring the bed surface"
+    measuring_bed_screws: "Measuring bed screw positions"
+    measuring_vibrations: "Measuring printer vibrations"
+    pausing_print: "Pausing print"
+    preparing_print: "Preparing to print"
+    probing_z: "Probing the bed to set Z"
+    purging_filament: "Purging filament"
+    reheating_to_resume: "Reheating the nozzle to resume"
+    resuming_print: "Resuming print"
+    returning_to_print: "Returning to the print"
+    soak_minutes: "Holding the bed at temperature for {count} minute | Holding the bed at temperature for {count} minutes"
+    soak_seconds: "Holding the bed at temperature for {count} second | Holding the bed at temperature for {count} seconds"
+    soaking_bed: "Holding the bed at temperature"
+    stabilizing_bed: "Waiting for bed temperature to stabilize"
+    unloading_filament: "Unloading filament"
+    waiting_for_nozzle: "Waiting for the nozzle temperature to stabilize"
+    waiting_for_temperature: "Waiting for temperature"
   setting:
     btn:
       add_camera: Add Camera

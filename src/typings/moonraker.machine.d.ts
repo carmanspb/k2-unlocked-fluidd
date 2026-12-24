@@ -111,6 +111,26 @@ declare namespace Moonraker.Machine {
 
 declare namespace Moonraker {
   export interface Methods {
+    'machine.print_watch.get_state': {
+      params: { feature: string }
+      result: { available: boolean; enabled: boolean }
+    }
+
+    'machine.print_watch.post_state': {
+      params: { feature: string; enabled: boolean }
+      result: { available: boolean; enabled: boolean }
+    }
+
+    'machine.timelapse.get_state': {
+      params: undefined
+      result: { enabled: boolean }
+    }
+
+    'machine.timelapse.post_state': {
+      params: { enabled: boolean }
+      result: { enabled: boolean }
+    }
+
     'machine.services.restart': {
       params: {
         service: string
