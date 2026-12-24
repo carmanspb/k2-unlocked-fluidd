@@ -33,7 +33,7 @@ export interface CfsPrinterStatus {
   materials?: Record<string, { target_temp: number | null }>
   slots: CfsSlot[]
   recovery: { blocked: boolean; reason: string | null }
-  operation: { state: string; message: string | null } | null
+  operation: (CfsProgress & { state: string }) | null
 }
 
 export type CfsAction = 'load' | 'unload' | 'rfid_refresh'
@@ -49,6 +49,14 @@ type CfsFilamentStep =
   | 'temperature'
   | 'unload'
 
+interface CfsProgress {
+  message: string | null
+  state?: string
+  source?: number | null
+  target?: number | null
+  steps?: { name: CfsFilamentStep; state: string }[]
+}
+
 export interface CfsOperation {
   request_id: string
   request: { operation: CfsAction; slot?: number | 'external' | 'loaded'; topology?: string }
@@ -56,12 +64,7 @@ export interface CfsOperation {
   terminal: boolean
   cancel_requested: boolean
   uncertain: boolean
-  progress: {
-    message: string | null
-    state?: string
-    source?: number | null
-    steps?: { name: CfsFilamentStep; state: string }[]
-  } | null
+  progress: CfsProgress | null
   error: { code: string; message: string } | null
 }
 
