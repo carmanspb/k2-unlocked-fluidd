@@ -1,9 +1,31 @@
-![K2 Unlocked](https://raw.githubusercontent.com/carmanspb/k2-unlocked/main/assets/banner.png)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/carmanspb/k2-unlocked/main/assets/banner.png" alt="K2 Unlocked" width="830">
+</p>
 
-<h1 align="center"> K2 Unlocked • Fluidd </h1>
+<p align="center">
+  <a href="https://github.com/carmanspb/k2-unlocked-fluidd/releases/latest"><img alt="K2 Fluidd stable release" src="https://img.shields.io/github/v/release/carmanspb/k2-unlocked-fluidd?filter=%21%2A-%2A&amp;label=K2%20stable&amp;color=238636"></a>
+  &ensp;
+  <a href="LICENSE"><img alt="License GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-0969DA?style=flat"></a>
+  &ensp;
+  <a href="https://github.com/sponsors/carmanspb"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20Me!-white?style=social&amp;logo=github"></a>
+  &ensp;
+  <a href="https://ko-fi.com/k2unlocked"><img alt="Support K2 Unlocked on Ko-fi" src="https://img.shields.io/badge/Ko--fi-white?logo=kofi&amp;logoColor=F16061&amp;style=social"></a>
+</p>
 
-The Fluidd web interface adapted for [K2 Unlocked](https://github.com/carmanspb/k2-unlocked), a community software distribution for Creality K2 printers. This fork is based on [upstream Fluidd](https://github.com/fluidd-core/fluidd).
+<h4 align="center">
+  <a href="https://k2unlocked.org/install.html"><strong>Get K2 Unlocked</strong></a> &middot;
+  <a href="https://k2unlocked.org/features/fluidd/index.html">Fluidd features</a> &middot;
+  <a href="https://k2unlocked.org/features/performance-comparisons/index.html">Performance</a> &middot;
+  <a href="https://k2unlocked.org/want-to-help.html">Contributing</a>
+</h4>
 
+### K2 Unlocked Fluidd
+
+K2 Fluidd brings [upstream Fluidd](https://github.com/fluidd-core/fluidd)
+to K2 Unlocked.
+
+See the [K2 Fluidd feature guide](https://k2unlocked.org/features/fluidd/index.html)
+([Markdown source](https://github.com/carmanspb/k2-unlocked/blob/main/site/content/features/07-fluidd/overview.md)).
 
 ## K2 integration
 
@@ -13,14 +35,13 @@ Fluidd connects to Klipper through Moonraker. The Creality Filament System (CFS)
 - [K2 Unlocked Moonraker](https://github.com/carmanspb/k2-unlocked-moonraker) forwards CFS requests and live printer status.
 - [K2 Unlocked Config](https://github.com/carmanspb/k2-unlocked-config) owns printer profiles and G-code macros.
 
-
-## Affiliation
-K2 Unlocked  is an independent open-source project for Creality K2 printers.
-Creality has no affiliation with K2 Unlocked and does not endorse it.
-K2 Unlocked does not bundle proprietary Creality code, scripts, or binaries.
-The printer's controllers and MCUs continue to run the Creality firmware already installed on them.
-
-
 ## License and credits
 
 This fork is distributed under the [GNU General Public License version 3](LICENSE). Fluidd was created by Craig Bassett and is maintained by the [Fluidd team and contributors](https://github.com/fluidd-core/fluidd/graphs/contributors). It relies on [Klipper](https://github.com/Klipper3d/klipper) and [Moonraker](https://github.com/Arksine/moonraker).
+
+## Affiliation
+
+K2 Unlocked is an independent open-source project for Creality K2 printers.
+Creality has no affiliation with K2 Unlocked and does not endorse it.
+K2 Unlocked does not bundle proprietary Creality code, scripts, or binaries.
+The printer's controllers and MCUs continue to run the Creality firmware already installed on them.
