@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { mdiPencil } from '@mdi/js'
 import Vue, { type VNode, type VueConstructor } from 'vue'
+import { cfsAlerts } from '@/components/widgets/cfs/protocol'
 import type { CfsApiStatus, CfsMaterialPreset, CfsOperation, CfsPrinterStatus } from '../protocol'
 
 // Load the Vue SFC in Vite's runtime. The Node-only test TS project does not
@@ -49,6 +50,9 @@ interface CfsCardInstance extends Vue {
   openProfile(index: number): Promise<void>
   saveProfile(): Promise<void>
   availableSettings: { field: keyof CfsPrinterStatus }[]
+  canSubmit(action: 'rfid_refresh', slot: CfsPrinterStatus['slots'][number]): boolean
+  canChangeSetting(setting: { field: keyof CfsPrinterStatus }): boolean
+  canOpenSettings: boolean
   settingsError: string
   refillGroups: { material: string; color: string; slots: string[] }[]
   setCfsSetting(setting: { field: keyof CfsPrinterStatus }, enabled: boolean): Promise<void>
@@ -121,6 +125,19 @@ function fixture() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('K2 Unlocked CFS card', () => {
+  it('disables RFID refresh across all boxes until filament is unloaded', () => {
+    const { card, box } = fixture()
+    for (const loaded of [0, 15, 16]) {
+      box.loaded_slot = loaded
+      for (const slot of box.slots.slice(0, 16)) {
+        expect(card.canSubmit('rfid_refresh', slot)).toBe(false)
+      }
+    }
+    box.loaded_slot = null
+    expect(card.canSubmit('rfid_refresh', box.slots[0])).toBe(true)
+    card.$destroy()
+  })
+
   it('shrinks the colored winding with remaining filament and handles unknown or stale readings', () => {
     const { card, box } = fixture()
     const slot = box.slots[15]
@@ -200,6 +217,48 @@ describe('K2 Unlocked CFS card', () => {
     card.$destroy()
   })
 
+  it('disables the CFS settings gear during printing and pauses', () => {
+    for (const state of ['printing', 'paused']) {
+      const { card } = fixture()
+      Object.defineProperty(card, 'printerState', { value: state })
+      expect(card.canOpenSettings).toBe(false)
+      card.$destroy()
+    }
+  })
+
+  it('locks RFID controls across units until the last automatic read ends', async () => {
+    const { card, box } = fixture()
+    const request = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue('ok')
+    box.rfid_startup_reading_enabled = true
+    const [refill, insertion, startup] = card.availableSettings
+    const setReading = (index: number, reading: boolean) => {
+      box.slots.splice(index, 1, { ...box.slots[index], rfid_reading: reading })
+    }
+    box.loaded_slot = null
+    setReading(0, true)
+    setReading(15, true)
+    expect(card.canOpenSettings).toBe(false)
+    expect(card.canChangeSetting(refill)).toBe(true)
+    for (const setting of [insertion, startup]) {
+      expect(card.canChangeSetting(setting)).toBe(false)
+      await card.setCfsSetting(setting, false)
+    }
+    expect(request).not.toHaveBeenCalled()
+    for (const slot of box.slots.slice(0, 16)) {
+      expect(card.canSubmit('rfid_refresh', slot)).toBe(false)
+    }
+    setReading(0, false)
+    expect(card.canOpenSettings).toBe(false)
+    expect(card.canSubmit('rfid_refresh', box.slots[0])).toBe(false)
+    expect(card.canChangeSetting(startup)).toBe(false)
+    setReading(15, false)
+    expect(card.canOpenSettings).toBe(true)
+    expect(card.canSubmit('rfid_refresh', box.slots[0])).toBe(true)
+    expect(card.canChangeSetting(insertion)).toBe(true)
+    expect(card.canChangeSetting(startup)).toBe(true)
+    card.$destroy()
+  })
+
   it('changes supported CFS settings using printer status and reports rejected writes', async () => {
     const { card, api, box } = fixture()
     const request = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue('ok')
@@ -254,6 +313,7 @@ describe('K2 Unlocked CFS card', () => {
     expect(card.operationSlotLabel).toBe('4D')
     expect(card.readingRfid).toBe(false)
     operation.state = 'running'
+    expect(card.canOpenSettings).toBe(false)
     expect(card.readingRfid).toBe(true)
     expect(card.operationSlotIndex).toBe(15)
     expect(card.selectedIndex).toBe(0)
@@ -307,6 +367,53 @@ describe('K2 Unlocked CFS card', () => {
     box.operation.state = 'running'
     box.operation.target = null
     expect(card.spoolActivity(15)).toBeUndefined()
+    card.$destroy()
+  })
+
+  it('floats temporary CFS messages together and keeps persistent faults inline', () => {
+    const { card, box, api } = fixture()
+    Object.assign(card, { $vuetify: { breakpoint: { xsOnly: false } } })
+    const count = (tag: string) =>
+      descendants(card._render()).filter(node =>
+        (node.componentOptions?.tag ?? node.tag ?? '').toLowerCase().replace(/-/g, '').endsWith(tag)
+      ).length
+    box.data_ready = false
+    expect(count('vsnackbar')).toBe(1)
+    expect(count('valert')).toBe(0)
+    box.data_ready = true
+    box.operation = { state: 'running', message: 'Loading filament' }
+    card.error = 'Temporary failure'
+    expect(count('vsnackbar')).toBe(1)
+    expect(count('valert')).toBe(0)
+    card.error = ''
+    box.operation = null
+    api.results.push({
+      request_id: 'test:1',
+      request: { operation: 'load', slot: 0, topology: api.topology },
+      state: 'running',
+      terminal: false,
+      cancel_requested: false,
+      uncertain: false,
+      progress: null,
+      error: null
+    })
+    expect(count('vsnackbar')).toBe(1)
+    expect(count('valert')).toBe(0)
+    box.recovery.blocked = true
+    box.boxes.forEach(unit => {
+      unit.fault = { title: 'Jam', message: 'Check path' }
+    })
+    expect(count('valert')).toBe(0)
+    box.boxes[1].fault = { title: 'Check feed', message: 'Check spool', category: 'advisory' }
+    const notices = cfsAlerts(box)
+    expect(notices.map(item => item.address)).toEqual([null, 1, 2, 3, 4])
+    expect(notices.map(item => item.type)).toEqual(['error', 'error', 'warning', 'error', 'error'])
+    box.recovery.blocked = false
+    box.boxes.forEach(unit => {
+      unit.fault = null
+    })
+    expect(cfsAlerts(box)).toEqual([])
+    expect(cfsAlerts(undefined)).toEqual([])
     card.$destroy()
   })
 
@@ -403,7 +510,8 @@ describe('K2 Unlocked CFS card', () => {
   })
 
   it('refreshes the actual slot in box four without changing the selected source', async () => {
-    const { card } = fixture()
+    const { card, box } = fixture()
+    box.loaded_slot = null
     const emit = vi.spyOn(SocketActions, 'cfsSubmit').mockResolvedValue({
       ok: false,
       api_version: 1,
@@ -424,6 +532,7 @@ describe('K2 Unlocked CFS card', () => {
     expect(card.selectedIndex).toBeNull()
     expect(card.slotColor(15, true)).toBe('#E0FF23')
     expect(card.slotColor(15, false)).toBeUndefined()
+    box.loaded_slot = 15
     expect(card.isLoaded(15)).toBe(true)
     expect(card.isLoaded(16)).toBe(false)
     card.$destroy()
