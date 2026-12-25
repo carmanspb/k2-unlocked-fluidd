@@ -71,6 +71,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
   readonly initOptions: EChartsInitOpts = Object.freeze({ renderer: 'canvas' })
 
   paused = false
+  pausedSource: ChartDataSource | null = null
   series: LineSeriesOption[] = []
   initialSelected: Record<string, boolean> = {}
 
@@ -81,7 +82,20 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
   togglePause() {
     this.paused = !this.paused
 
-    if (!this.paused) {
+    if (this.paused) {
+      // Live columns are views into a reusable ring buffer. Freeze all samples
+      // once so ECharts can zoom without reading new data while paused.
+      this.pausedSource = markRaw(
+        Object.fromEntries(
+          Object.entries(this.smoothedChartData).map(([key, values]) => [
+            key,
+            Float64Array.from(values)
+          ])
+        )
+      )
+      this.chart?.setOption({ dataset: { source: this.pausedSource } }, { replaceMerge: 'dataset' })
+    } else {
+      this.pausedSource = null
       this.onDataChange()
     }
   }
@@ -180,6 +194,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
   }
 
   displayData() {
+    if (this.pausedSource) return this.pausedSource
     const source = this.smoothedChartData
     // With smoothing, expiration can change the first moving averages.
     const history = this.chartSmoothingWindow > 0 ? source : this.thermalChartBuffer
