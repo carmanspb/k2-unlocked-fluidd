@@ -12,6 +12,7 @@
       :init-options="initOptions"
       autoresize
       @hook:mounted="onChartReady"
+      @datazoom="onZoom"
       @legendselectchanged="handleLegendSelectChanged"
       @legendselected="handleLegendSelectChanged"
       @legendunselected="handleLegendSelectChanged"
@@ -56,6 +57,7 @@ import { chartBufferSource } from '@/util/chart-buffer'
 import { smoothChartSource } from '@/util/chart-smoothing'
 import { tooltipValueByDimension } from '@/util/chart-tooltip'
 import getKlipperType from '@/util/get-klipper-type'
+import { ThermalDisplay } from '@/util/thermal-display'
 
 @Component({})
 export default class ThermalChart extends Mixins(BrowserMixin) {
@@ -164,10 +166,44 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
     this.chart.setOption({ series: this.series })
   }
 
+  readonly thermalDisplay = new ThermalDisplay()
+  renderFrame: number | null = null
+  renderTimer: number | null = null
+  zoomed = false
+
+  onZoom(event: { batch?: { start: number; end: number }[] }) {
+    const range = event.batch?.[0]
+    const zoomed = !range || range.start > 0 || range.end < 100
+    if (zoomed === this.zoomed) return
+    this.zoomed = zoomed
+    this.onDataChange()
+  }
+
+  displayData() {
+    const source = this.smoothedChartData
+    // With smoothing, expiration can change the first moving averages.
+    const history = this.chartSmoothingWindow > 0 ? source : this.thermalChartBuffer
+    return this.zoomed
+      ? source
+      : this.thermalDisplay.displaySource(source, this.chart?.getWidth() ?? 0, history)
+  }
+
   // Watch the raw inputs so the paused check below can skip smoothing work.
   @Watch('chartRevision')
   @Watch('chartSmoothingWindow')
   onDataChange() {
+    if (!this.chart || this.paused || this.renderFrame !== null || this.renderTimer !== null) return
+    // Let live values paint first. Read the latest buffer when the task runs.
+    this.renderFrame = window.requestAnimationFrame(() => {
+      this.renderFrame = null
+      this.renderTimer = window.setTimeout(() => {
+        this.renderTimer = null
+        this.drawHistory()
+      }, 0)
+    })
+  }
+
+  drawHistory() {
     if (!this.chart || this.paused) {
       return
     }
@@ -197,7 +233,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
     this.chart.setOption(
       {
         dataset: {
-          source: this.smoothedChartData
+          source: this.displayData()
         }
       },
       { replaceMerge: 'dataset' }
@@ -269,7 +305,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
       {
         ...this.options,
         dataset: {
-          source: this.smoothedChartData
+          source: this.displayData()
         }
       },
       { notMerge: true }
@@ -278,6 +314,8 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
 
   beforeDestroy() {
     if (typeof window === 'undefined') return
+    if (this.renderFrame !== null) window.cancelAnimationFrame(this.renderFrame)
+    if (this.renderTimer !== null) window.clearTimeout(this.renderTimer)
     this.chart?.dispose()
   }
 

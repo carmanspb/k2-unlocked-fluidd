@@ -55,6 +55,14 @@
           </v-col>
         </v-row>
 
+        <flash-message
+          v-if="cfsBanner && !flashMessageState.open"
+          v-model="cfsBannerOpen"
+          class="cfs-fault"
+          :type="cfsBannerType"
+          :text="cfsBanner"
+          :timeout="-1"
+        />
         <router-view />
       </v-container>
 
@@ -110,6 +118,7 @@ import type { LinkPropertyHref, MetaPropertyName } from 'vue-meta'
 import { Component, Mixins, Watch } from 'vue-property-decorator'
 import ActionCommandPromptDialog from '@/components/common/ActionCommandPromptDialog.vue'
 import KeyboardShortcutsDialog from '@/components/common/KeyboardShortcutsDialog.vue'
+import { cfsAlerts } from '@/components/widgets/cfs/protocol'
 import FileSystemDownloadDialog from '@/components/widgets/filesystem/FileSystemDownloadDialog.vue'
 import FileSystemUploadDialog from '@/components/widgets/filesystem/FileSystemUploadDialog.vue'
 import SpoolSelectionDialog from '@/components/widgets/spoolman/SpoolSelectionDialog.vue'
@@ -156,6 +165,40 @@ export default class App extends Mixins(StateMixin, FilesMixin, BrowserMixin) {
     open: false,
     text: undefined,
     type: undefined
+  }
+
+  cfsBannerOpen = false
+
+  get cfsBannerType() {
+    return this.cfsNotices.some(n => n.type === 'error') ? 'error' : 'warning'
+  }
+
+  get cfsBanner() {
+    return this.cfsNotices
+      .map(n =>
+        [
+          this.$t('app.cfs.Headline'),
+          n.address === null ? '' : this.$t('app.cfs.Box', { address: n.address }),
+          n.title,
+          n.message || this.$t('app.cfs.Recovery')
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      )
+      .join('\n')
+  }
+
+  @Watch('cfsBanner', { immediate: true })
+  @Watch('cfsBannerType')
+  updateCfsBanner() {
+    this.cfsBannerOpen = !!this.cfsBanner
+  }
+
+  get cfsNotices() {
+    const printer = this.$typedState.printer.printer
+    return this.klippyReady && !this.inLayout && printer.box_api?.api_version === 1
+      ? cfsAlerts(printer.box)
+      : []
   }
 
   get theme(): ThemeConfig {

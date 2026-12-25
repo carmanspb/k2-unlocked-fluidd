@@ -9,74 +9,55 @@
       v-if="supportsCfs"
       class="pt-1 px-2"
     >
-      <v-alert
-        v-if="!box.data_ready"
-        dense
-        text
-        type="info"
+      <v-snackbar
+        v-if="operation || panelError || driverMessage"
+        :value="true"
+        :timeout="-1"
+        bottom
+        right
+        :vertical="$vuetify.breakpoint.xsOnly"
+        :class="{ 'cfs-notice-warning': panelError || operation?.error || operation?.uncertain }"
       >
-        {{ $t('app.cfs.Waiting') }}
-      </v-alert>
-      <v-alert
-        v-if="box.recovery.blocked"
-        dense
-        text
-        type="warning"
-      >
-        {{ box.recovery.reason || $t('app.cfs.Recovery') }}
-      </v-alert>
-      <v-alert
-        v-if="error"
-        dense
-        text
-        dismissible
-        type="error"
-        @input="error = ''"
-      >
-        {{ error }}
-      </v-alert>
-      <v-alert
-        v-if="operation"
-        dense
-        text
-        :dismissible="operation.terminal"
-        :type="operation.error || operation.uncertain ? 'warning' : 'info'"
-        @input="dismissOperation"
-      >
-        {{ $t('app.cfs.Actions.' + operation.request.operation) }} ·
-        <template v-if="operationSlotLabel">{{ operationSlotLabel }} · </template>
-        {{ operationStatusLabel }}
-        <div v-if="readingRfid && operation.cancel_requested">
-          {{ $t('app.cfs.RfidCancelPending') }}
+        <div role="status">
+          <template v-if="operation">
+            {{ $t('app.cfs.Actions.' + operation.request.operation) }} ·
+            <template v-if="operationSlotLabel">{{ operationSlotLabel }} · </template>
+            {{ operationStatusLabel }}
+            <div v-if="readingRfid && operation.cancel_requested">
+              {{ $t('app.cfs.RfidCancelPending') }}
+            </div>
+            <div v-if="operation.error || operation.progress?.message">
+              {{ operation.error?.message || operation.progress?.message }}
+            </div>
+            <div v-if="operation.uncertain">{{ $t('app.cfs.CheckFilament') }}</div>
+          </template>
+          <div v-if="driverMessage">{{ driverMessage }}</div>
         </div>
-        <div v-if="operation.error || operation.progress?.message">
-          {{ operation.error?.message || operation.progress?.message }}
-        </div>
-        <div v-if="operation.uncertain">
-          {{ $t('app.cfs.CheckFilament') }}
-        </div>
-        <v-btn
-          v-if="!operation.terminal"
-          small
-          text
-          :disabled="pending || operation.cancel_requested || !cfsConnected"
-          @click="cancel(operation.request_id)"
+        <div
+          v-if="panelError"
+          role="alert"
+          >{{ panelError }}</div
         >
-          {{ $t(readingRfid ? 'app.cfs.CancelRfidAfterScan' : 'app.cfs.CancelOperation') }}
-        </v-btn>
-      </v-alert>
-      <v-alert
-        v-if="
-          box.operation?.state === 'running' &&
-          box.operation.message &&
-          !operation?.progress?.message
-        "
-        dense
-        text
-        type="info"
-      >
-        {{ box.operation.message }}
-      </v-alert>
+        <template #action>
+          <v-btn
+            v-if="operation && !operation.terminal"
+            small
+            text
+            :disabled="pending || operation.cancel_requested || !cfsConnected"
+            @click="cancel(operation.request_id)"
+          >
+            {{ $t(readingRfid ? 'app.cfs.CancelRfidAfterScan' : 'app.cfs.CancelOperation') }}
+          </v-btn>
+          <v-btn
+            v-if="panelError || operation?.terminal"
+            small
+            text
+            @click="dismissNotice"
+          >
+            {{ $t('app.cfs.Done') }}
+          </v-btn>
+        </template>
+      </v-snackbar>
       <div
         v-if="box.boxes.length > 1"
         class="d-flex cfs-selectors mb-1"
@@ -136,7 +117,9 @@
                   '--spool-fill': slotFill(externalSlot.index, true)
                 }"
                 aria-hidden="true"
-              />
+              >
+                <span class="cfs-spokes" />
+              </span>
               <span
                 v-if="isLoaded(externalSlot.index)"
                 class="cfs-loaded"
@@ -236,7 +219,9 @@
                       '--spool-fill': slotFill(index, visibleUnit.online)
                     }"
                     aria-hidden="true"
-                  />
+                  >
+                    <span class="cfs-spokes" />
+                  </span>
                   <span
                     v-if="isLoaded(index)"
                     class="cfs-loaded"
@@ -312,6 +297,7 @@
             <template #activator="{ attrs, on }">
               <v-btn
                 v-if="availableSettings.length"
+                :disabled="!canOpenSettings"
                 icon
                 small
                 :aria-label="$t('app.cfs.Settings.Title')"
@@ -342,7 +328,7 @@
                   :key="setting.field + settingsRevision"
                   :label="$t('app.cfs.Settings.' + setting.label)"
                   :input-value="box[setting.field]"
-                  :disabled="!canChangeSettings"
+                  :disabled="!canChangeSetting(setting)"
                   class="mt-0"
                   hide-details
                   @change="setCfsSetting(setting, $event)"
@@ -441,15 +427,6 @@
           </template>
         </div>
       </div>
-      <v-alert
-        v-if="visibleUnit?.fault"
-        dense
-        text
-        type="warning"
-      >
-        <strong>{{ visibleUnit.fault.title }}</strong>
-        {{ visibleUnit.fault.message }}
-      </v-alert>
       <v-dialog
         :value="!!profile"
         max-width="520"
@@ -839,6 +816,26 @@ export default class CfsCard extends Mixins(StateMixin) {
     return progress.steps?.find(step => step.state === 'active')?.name
   }
 
+  get panelError() {
+    return this.profile ? '' : this.error
+  }
+
+  get driverMessage() {
+    const driver = this.box.operation
+    if (driver?.state === 'running' && driver.message && !this.operation?.progress?.message) {
+      return driver.message
+    }
+    if (!this.box.data_ready && !this.box.recovery.blocked && !this.operation) {
+      return this.$t('app.cfs.Waiting')
+    }
+    return ''
+  }
+
+  dismissNotice() {
+    if (this.panelError) this.error = ''
+    if (this.operation?.terminal) this.dismissOperation()
+  }
+
   get operationStatusLabel() {
     if (this.readingRfid) return this.$t('app.cfs.ReadingRfid')
     if (this.filamentStep) return this.$t('app.cfs.FilamentSteps.' + this.filamentStep)
@@ -968,6 +965,10 @@ export default class CfsCard extends Mixins(StateMixin) {
     return [...groups.values()].filter(group => group.slots.length > 1)
   }
 
+  get canOpenSettings(): boolean {
+    return this.canChangeSettings && !this.rfidBusy
+  }
+
   get canChangeSettings() {
     return (
       this.cfsConnected &&
@@ -979,8 +980,17 @@ export default class CfsCard extends Mixins(StateMixin) {
     )
   }
 
+  get rfidBusy(): boolean {
+    // Insertion and startup scans can run without a manual API request.
+    return this.readingRfid || this.box.slots.some(slot => slot.rfid_reading)
+  }
+
+  canChangeSetting(setting: CfsSetting): boolean {
+    return this.canChangeSettings && !(this.rfidBusy && setting.field.startsWith('rfid_'))
+  }
+
   async setCfsSetting(setting: CfsSetting, enabled: boolean) {
-    if (!this.canChangeSettings || !this.availableSettings.includes(setting)) {
+    if (!this.canChangeSetting(setting) || !this.availableSettings.includes(setting)) {
       this.settingsRevision++
       return
     }
@@ -999,6 +1009,7 @@ export default class CfsCard extends Mixins(StateMixin) {
   }
 
   canSubmit(action: CfsAction, slot = this.selectedSlot) {
+    if (action === 'rfid_refresh' && this.rfidBusy) return false
     if (!slot || !this.cfsConnected || this.printerPrinting || this.pending) return false
     if (!this.box.data_ready || this.box.operation?.state === 'running') return false
     if (
@@ -1289,6 +1300,10 @@ export default class CfsCard extends Mixins(StateMixin) {
 </script>
 
 <style scoped>
+.cfs-notice-warning ::v-deep .v-snack__wrapper {
+  border-inline-start: 4px solid var(--v-warning-base, #ffb74d);
+}
+
 .cfs-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1478,13 +1493,15 @@ export default class CfsCard extends Mixins(StateMixin) {
   box-shadow: 2px 2px 0 #282d34;
 }
 
-.cfs-spool:not(.cfs-spool-empty)::after {
+.cfs-spokes {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: repeating-conic-gradient(transparent 0deg 105deg, #1d222c 107deg 120deg);
-  mask-image: radial-gradient(circle, transparent 33%, black 35% 59%, transparent 61%);
-  content: '';
+  background: url('./spokes.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+
+.cfs-spool-empty .cfs-spokes {
+  display: none;
 }
 
 .cfs-spool-active,
@@ -1494,20 +1511,14 @@ export default class CfsCard extends Mixins(StateMixin) {
   outline-offset: 2px;
 }
 
+/* The image contains one third of a turn. Three identical spokes make it seamless. */
 @media (prefers-reduced-motion: no-preference) {
-  .cfs-spool-feeding::after,
-  .cfs-spool-retracting::after {
-    animation: cfs-spool-spin 1.5s linear infinite;
+  .cfs-spool-feeding .cfs-spokes {
+    background-image: url('./spokes-feed.webp');
   }
 
-  .cfs-spool-retracting::after {
-    animation-direction: reverse;
-  }
-}
-
-@keyframes cfs-spool-spin {
-  to {
-    transform: rotate(360deg);
+  .cfs-spool-retracting .cfs-spokes {
+    background-image: url('./spokes-retract.webp');
   }
 }
 
