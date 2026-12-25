@@ -59,6 +59,7 @@
           v-if="cfsBanner && !flashMessageState.open"
           v-model="cfsBannerOpen"
           class="cfs-fault"
+          app
           :type="cfsBannerType"
           :text="cfsBanner"
           :timeout="-1"
