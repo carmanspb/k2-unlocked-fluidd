@@ -1,6 +1,7 @@
 <template>
   <v-snackbar
     v-model="open"
+    :app="app"
     :color="type"
     :timeout="timeout"
     elevation="24"
@@ -34,6 +35,9 @@ export default class FlashMessage extends Vue {
 
   @Prop({ type: String, default: 'dark' })
   readonly type!: FlashMessageTypes
+
+  @Prop({ type: Boolean, default: false })
+  readonly app!: boolean
 
   @Prop({ type: String, default: 'Saved!' })
   readonly text!: string
