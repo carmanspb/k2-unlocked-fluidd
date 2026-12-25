@@ -1009,7 +1009,7 @@ export default class CfsCard extends Mixins(StateMixin) {
   }
 
   canSubmit(action: CfsAction, slot = this.selectedSlot) {
-    if (action === 'rfid_refresh' && this.rfidBusy) return false
+    if (action === 'rfid_refresh' && (this.rfidBusy || this.box.loaded_slot != null)) return false
     if (!slot || !this.cfsConnected || this.printerPrinting || this.pending) return false
     if (!this.box.data_ready || this.box.operation?.state === 'running') return false
     if (

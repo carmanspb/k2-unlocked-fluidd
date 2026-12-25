@@ -125,6 +125,19 @@ function fixture() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('K2 Unlocked CFS card', () => {
+  it('disables RFID refresh across all boxes until filament is unloaded', () => {
+    const { card, box } = fixture()
+    for (const loaded of [0, 15, 16]) {
+      box.loaded_slot = loaded
+      for (const slot of box.slots.slice(0, 16)) {
+        expect(card.canSubmit('rfid_refresh', slot)).toBe(false)
+      }
+    }
+    box.loaded_slot = null
+    expect(card.canSubmit('rfid_refresh', box.slots[0])).toBe(true)
+    card.$destroy()
+  })
+
   it('shrinks the colored winding with remaining filament and handles unknown or stale readings', () => {
     const { card, box } = fixture()
     const slot = box.slots[15]
@@ -221,6 +234,7 @@ describe('K2 Unlocked CFS card', () => {
     const setReading = (index: number, reading: boolean) => {
       box.slots.splice(index, 1, { ...box.slots[index], rfid_reading: reading })
     }
+    box.loaded_slot = null
     setReading(0, true)
     setReading(15, true)
     expect(card.canOpenSettings).toBe(false)
@@ -496,7 +510,8 @@ describe('K2 Unlocked CFS card', () => {
   })
 
   it('refreshes the actual slot in box four without changing the selected source', async () => {
-    const { card } = fixture()
+    const { card, box } = fixture()
+    box.loaded_slot = null
     const emit = vi.spyOn(SocketActions, 'cfsSubmit').mockResolvedValue({
       ok: false,
       api_version: 1,
@@ -517,6 +532,7 @@ describe('K2 Unlocked CFS card', () => {
     expect(card.selectedIndex).toBeNull()
     expect(card.slotColor(15, true)).toBe('#E0FF23')
     expect(card.slotColor(15, false)).toBeUndefined()
+    box.loaded_slot = 15
     expect(card.isLoaded(15)).toBe(true)
     expect(card.isLoaded(16)).toBe(false)
     card.$destroy()
