@@ -78,9 +78,14 @@ export default class WebrtcGo2RtcCamera extends Mixins(CameraMixin) {
   async onWebSocketOpen() {
     consola.debug('[WebrtcGo2RtcCamera] socket opened')
 
+    // The bundled K2 chamber stream uses the printer's local camera service.
+    // Preserve STUN for manually configured and other go2rtc cameras.
+    const isLocalChamber =
+      this.camera.source === 'config' &&
+      this.camera.stream_url === '/webcam/stream.html?src=chamber'
     const config: RTCConfigurationWithSdpSemantics = {
       bundlePolicy: 'max-bundle',
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+      iceServers: isLocalChamber ? [] : [{ urls: 'stun:stun.l.google.com:19302' }],
       sdpSemantics: 'unified-plan'
     }
 

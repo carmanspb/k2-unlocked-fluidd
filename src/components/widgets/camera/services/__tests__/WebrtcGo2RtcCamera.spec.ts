@@ -48,7 +48,7 @@ class Peer {
   getSenders = vi.fn(() => [])
   close = vi.fn()
 
-  constructor() {
+  constructor(readonly config: RTCConfiguration) {
     Peer.instances.push(this)
   }
 }
@@ -64,13 +64,17 @@ beforeEach(() => {
   vi.stubGlobal('RTCPeerConnection', Peer)
   vi.stubGlobal('requestAnimationFrame', vi.fn())
   errors = []
+  mountCamera('/webcam/stream.html?src=chamber', 'config')
+})
+
+function mountCamera(streamUrl: string, source: Moonraker.Webcam.Source) {
   camera = new Camera({
     i18n: new VueI18n({ locale: 'en', messages: { en: messages } }),
-    propsData: { camera: { name: 'Chamber', stream_url: '/webcam/stream.html?src=chamber' } }
+    propsData: { camera: { name: 'Chamber', stream_url: streamUrl, source } }
   })
   camera.$on('update:error', (message: string) => errors.push(message))
   camera.$mount()
-})
+}
 
 afterEach(() => {
   camera.$destroy()
@@ -163,5 +167,31 @@ describe('viewer capacity', () => {
 
     expect(errors[errors.length - 1]).toBe('')
     expect(Socket.instances).toHaveLength(2)
+  })
+})
+
+describe('local camera ICE configuration', () => {
+  it('negotiates the bundled chamber camera without an external STUN server', async () => {
+    await camera.onWebSocketOpen()
+
+    expect(Peer.instances[0].config.iceServers).toEqual([])
+    expect(Peer.instances[0].addTransceiver).toHaveBeenCalledWith('video', {
+      direction: 'recvonly'
+    })
+    expect(Socket.instances[0].send).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'webrtc/offer', value: 'offer' })
+    )
+  })
+
+  it.each([
+    ['/webcam/stream.html?src=chamber', 'database'],
+    ['/webcam/stream.html?src=other', 'config'],
+    ['https://other.example/webcam/stream.html?src=chamber', 'config']
+  ] as const)('preserves STUN for other cameras (%s, %s)', async (streamUrl, source) => {
+    camera.$destroy()
+    mountCamera(streamUrl, source)
+    await camera.onWebSocketOpen()
+
+    expect(Peer.instances[0].config.iceServers).toEqual([{ urls: 'stun:stun.l.google.com:19302' }])
   })
 })
