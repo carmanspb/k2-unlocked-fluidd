@@ -8,6 +8,7 @@ import i18n from '@/plugins/i18n'
 import type { ObjectWithRequest } from '@/plugins/socketClient'
 import type { AppPushNotification } from '../notifications/types'
 import type { RootState } from '../types'
+import { printerRequests } from './readiness'
 import type { Peripherals, ServerState } from './types'
 
 let retryTimeout: ReturnType<typeof setTimeout>
@@ -85,14 +86,9 @@ export const actions = {
 
     clearTimeout(retryTimeout)
 
-    // The socket connects before Moonraker registers Klipper's endpoints.
-    if (payload.klippy_connected && payload.klippy_state !== 'startup') {
-      SocketActions.printerInfo()
-
-      if (payload.klippy_state === 'ready' && klippyStateChanged) {
-        SocketActions.printerObjectsList()
-      }
-    }
+    const requests = printerRequests(state.info.klippy_state, payload)
+    if (requests.info) SocketActions.printerInfo()
+    if (requests.objects) SocketActions.printerObjectsList()
 
     if (payload.components.length > 0 && state.info.components.length === 0) {
       dispatch('initComponents', payload)
