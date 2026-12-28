@@ -85,10 +85,11 @@ export const actions = {
 
     clearTimeout(retryTimeout)
 
-    if (payload.klippy_connected) {
+    // The socket connects before Moonraker registers Klipper's endpoints.
+    if (payload.klippy_connected && payload.klippy_state !== 'startup') {
       SocketActions.printerInfo()
 
-      if (payload.klippy_state !== state.info.klippy_state) {
+      if (payload.klippy_state === 'ready' && klippyStateChanged) {
         SocketActions.printerObjectsList()
       }
     }
