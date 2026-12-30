@@ -3,6 +3,8 @@ import { Component } from 'vue-property-decorator'
 import { SocketActions } from '@/api/socketActions'
 import type { Macro } from '@/store/macros/types'
 import type { PrinterStatus } from '@/store/printer/types'
+import { confirmObjectExclusion } from '@/util/confirm-object-exclusion'
+import { encodeGcodeParamValue } from '@/util/gcode-helpers'
 
 @Component
 export default class StateMixin extends Vue {
@@ -186,9 +188,44 @@ RESTORE_GCODE_STATE NAME=_ui_retract`
     )
 
     if (result) {
-      SocketActions.printerPrintCancel()
-      this.addConsoleEntry('CANCEL_PRINT')
+      this.submitPrintCancel()
     }
+  }
+
+  // Used by the ordinary cancel confirmation and the last-object confirmation.
+  submitPrintCancel() {
+    const request = SocketActions.printerPrintCancel()
+    this.addConsoleEntry('CANCEL_PRINT')
+    return request
+  }
+
+  async cancelObject(name: string) {
+    const connectionId = this.$typedState.socket.connectionId
+    if (!this.socketReady || !this.klippyReady || connectionId == null) return
+
+    const isCurrent = () =>
+      this.socketReady && this.klippyReady && this.$typedState.socket.connectionId === connectionId
+
+    await confirmObjectExclusion(name, {
+      isCurrent,
+      query: () => SocketActions.printerObjectsQuery({ print_stats: null, exclude_object: null }),
+      confirm: last =>
+        this.$confirm(
+          this.$tc(
+            last
+              ? 'app.general.simple_form.msg.confirm_exclude_last_object'
+              : 'app.general.simple_form.msg.confirm_exclude_object'
+          ),
+          { title: this.$tc('app.general.label.confirm'), color: 'card-heading', icon: '$error' }
+        ),
+      cancelPrint: () => this.submitPrintCancel(),
+      exclude: async id => {
+        const gcode = `EXCLUDE_OBJECT NAME=${encodeGcodeParamValue(id)}`
+        const request = SocketActions.printerGcodeScript(gcode)
+        this.addConsoleEntry(gcode)
+        await request
+      }
+    })
   }
 
   pausePrint() {
