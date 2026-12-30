@@ -33,8 +33,39 @@ export interface CfsPrinterStatus {
   boxes: CfsBox[]
   materials?: Record<string, { target_temp: number | null }>
   slots: CfsSlot[]
-  recovery: { blocked: boolean; reason: string | null }
-  operation: (CfsProgress & { state: string }) | null
+  recovery: {
+    blocked: boolean
+    reason: string | null
+    automatic?: boolean
+    target?: number | null
+    step?: string | null
+  }
+  filament_prompt?: { kind: string; start: boolean } | null
+  operation: (CfsProgress & { state: string; target_tool?: number | null }) | null
+}
+
+// Planned external tool changes use the recovery gate to pause until the user
+// swaps spools. An incomplete retry has the same step and prompt but a different
+// reason; keep that and all other recovery errors visible.
+function isPlannedExternalToolChange(box: CfsPrinterStatus) {
+  const { recovery, operation, filament_prompt: prompt } = box
+  const target = operation?.target
+  const tool = operation?.target_tool
+  return (
+    box.data_ready === true &&
+    recovery.automatic === true &&
+    recovery.step === 'attendance' &&
+    operation?.state === 'waiting' &&
+    prompt?.kind === 'change' &&
+    prompt.start === false &&
+    typeof target === 'number' &&
+    recovery.target === target &&
+    box.slots?.some(slot => slot.index === target && slot.external === true) &&
+    typeof tool === 'number' &&
+    Number.isInteger(tool) &&
+    tool >= 0 &&
+    recovery.reason === `Change the spool for T${tool}`
+  )
 }
 
 // Faults belong to the printer, even when their CFS unit is not selected.
@@ -45,7 +76,7 @@ export function cfsAlerts(box?: CfsPrinterStatus | null) {
     message: string
     type: 'warning' | 'error'
   }[] = []
-  if (box?.recovery?.blocked) {
+  if (box?.recovery?.blocked && !isPlannedExternalToolChange(box)) {
     alerts.push({ address: null, title: '', message: box.recovery.reason ?? '', type: 'error' })
   }
   for (const unit of box?.boxes ?? []) {
