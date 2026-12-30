@@ -676,6 +676,7 @@ app:
           printer?
         confirm_exclude_object: Are you sure you want to exclude this object
           from printing?
+        confirm_exclude_last_object: This is the last object. Excluding it will cancel the print.
         confirm_forcemove_toggle: Are you sure? This can damage the printer.
         confirm_load_bedmesh_profile: The printer is currently busy. Are you
           sure you want to load profile %{name}?

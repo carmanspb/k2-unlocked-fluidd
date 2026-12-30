@@ -149,7 +149,6 @@ import {
   getFileDataTransferDataFromDataTransfer,
   hasFileDataTransferTypeInDataTransfer
 } from '@/util/file-data-transfer'
-import { encodeGcodeParamValue } from '@/util/gcode-helpers'
 import GcodePreview from './GcodePreview.vue'
 import GcodePreviewParserProgressDialog from './GcodePreviewParserProgressDialog.vue'
 
@@ -402,19 +401,6 @@ export default class GcodePreviewCard extends Mixins(StateMixin, FilesMixin, Bro
     }
 
     return this.$typedState.config.uiSettings.gcodePreview.autoLoadOnPrintStart
-  }
-
-  async cancelObject(id: string) {
-    const result = await this.$confirm(
-      this.$tc('app.general.simple_form.msg.confirm_exclude_object'),
-      { title: this.$tc('app.general.label.confirm'), color: 'card-heading', icon: '$error' }
-    )
-
-    if (result) {
-      const reqId = id.toUpperCase().replace(/\s/g, '_')
-
-      this.sendGcode(`EXCLUDE_OBJECT NAME=${encodeGcodeParamValue(reqId)}`)
-    }
   }
 
   handleDragOver(event: DragEvent) {

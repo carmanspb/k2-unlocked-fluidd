@@ -46,7 +46,6 @@
 import { Component, Mixins, VModel } from 'vue-property-decorator'
 import StateMixin from '@/mixins/state'
 import type { ExcludeObjectPart } from '@/store/printer/types'
-import { encodeGcodeParamValue } from '@/util/gcode-helpers'
 
 @Component({})
 export default class ExcludeObjectsDialog extends Mixins(StateMixin) {
@@ -55,19 +54,6 @@ export default class ExcludeObjectsDialog extends Mixins(StateMixin) {
 
   get parts(): ExcludeObjectPart[] {
     return this.$typedGetters['printer/getExcludeObjectParts']
-  }
-
-  async cancelObject(name: string) {
-    const result = await this.$confirm(
-      this.$tc('app.general.simple_form.msg.confirm_exclude_object'),
-      { title: this.$tc('app.general.label.confirm'), color: 'card-heading', icon: '$error' }
-    )
-
-    if (result) {
-      const reqId = name.toUpperCase().replace(/\s/g, '_')
-
-      this.sendGcode(`EXCLUDE_OBJECT NAME=${encodeGcodeParamValue(reqId)}`)
-    }
   }
 }
 </script>

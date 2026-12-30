@@ -326,6 +326,10 @@ export const SocketActions = {
     })
   },
 
+  printerObjectsQuery(objects: Record<string, string[] | null>, options?: RequestOptions) {
+    return baseEmit('printer.objects.query', { ...options, params: { objects } })
+  },
+
   printerObjectsSubscribe(objects: Record<string, null>, options?: RequestOptions) {
     return baseEmit('printer.objects.subscribe', {
       dispatch: 'printer/onPrinterObjectsSubscribe',
