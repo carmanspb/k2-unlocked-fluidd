@@ -69,6 +69,7 @@ function fixture() {
     runout_swap_enabled: false,
     rfid_insert_reading_enabled: true,
     loaded_slot: 15,
+    runout: null,
     boxes: Array.from({ length: 4 }, (_, box) => ({
       address: box + 1,
       online: true,
@@ -216,6 +217,84 @@ describe('K2 Unlocked CFS card', () => {
     ])
     card.$destroy()
   })
+
+  it.each(['printing', 'paused'])(
+    'shows the active refill chain from an empty source while %s',
+    state => {
+      const { card, box } = fixture()
+      Object.defineProperty(card, 'printerState', { value: state })
+      for (const slot of box.slots) slot.present = false
+      Object.assign(box.slots[1], { material: '', color: '' })
+      Object.assign(box.slots[3], { present: true, material: 'PLA', color: 'C12E1F' })
+      box.runout = { loaded_slot: 1, chain: [3] }
+
+      expect(card.refillGroups).toEqual([
+        { material: 'PLA', color: '#C12E1F', slots: ['1B', '1D'] }
+      ])
+      expect(card.slotColor(1, true)).toBeUndefined()
+      expect(box.slots[1].present).toBe(false)
+      expect(card.canOpenSettings).toBe(false)
+      card.$destroy()
+    }
+  )
+
+  it('preserves firmware candidate order and unrelated physical refill groups', () => {
+    const { card, box } = fixture()
+    Object.defineProperty(card, 'printerState', { value: 'printing' })
+    for (const slot of box.slots) slot.present = false
+    const spools: [number, string, string][] = [
+      [0, 'PLA', '#00FF00'],
+      [1, 'PLA', '#00FF00'],
+      [3, 'PLA', '#C12E1F'],
+      [4, 'pla', 'c12e1f'],
+      [6, 'PETG', '#AABBCC'],
+      [7, 'PETG', '#AABBCC']
+    ]
+    for (const [index, material, color] of spools) {
+      Object.assign(box.slots[index], { present: true, material, color })
+    }
+    box.runout = { loaded_slot: 1, chain: [4, 3] }
+
+    expect(card.refillGroups).toEqual([
+      { material: 'PLA', color: '#00FF00', slots: ['1A', '1B'] },
+      { material: 'PLA', color: '#C12E1F', slots: ['1B', '2A', '1D'] },
+      { material: 'PETG', color: '#AABBCC', slots: ['2C', '2D'] }
+    ])
+    expect(card.slotColor(1, true)).toBe('#00FF00')
+    expect(box.loaded_slot).toBe(15)
+    card.$destroy()
+  })
+
+  it.each([
+    ['standby', true, 1, [3, 4]],
+    ['printing', false, 1, [3, 4]],
+    ['printing', true, 1, []],
+    ['printing', true, 99, [3, 4]],
+    ['printing', true, 1, [1, 3]],
+    ['printing', true, 1, [3, 3]],
+    ['printing', true, 1, [3, 8]],
+    ['printing', true, 1, [3, 5]],
+    ['printing', true, 1, [3, 16]]
+  ] as const)(
+    'keeps physical groups for an unavailable or invalid chain (%s, %s, %s, %s)',
+    (state, ready, source, chain) => {
+      const { card, box } = fixture()
+      Object.defineProperty(card, 'printerState', { value: state })
+      for (const slot of box.slots) slot.present = false
+      for (const index of [3, 4, 8, 16]) {
+        Object.assign(box.slots[index], { present: true, material: 'PLA', color: '#C12E1F' })
+      }
+      Object.assign(box.slots[5], { present: true, material: 'PETG', color: '#AABBCC' })
+      box.boxes[2].online = false
+      box.data_ready = ready
+      box.runout = { loaded_slot: source, chain: [...chain] }
+
+      expect(card.refillGroups).toEqual([
+        { material: 'PLA', color: '#C12E1F', slots: ['1D', '2A'] }
+      ])
+      card.$destroy()
+    }
+  )
 
   it('disables the CFS settings gear during printing and pauses', () => {
     for (const state of ['printing', 'paused']) {
