@@ -944,21 +944,60 @@ export default class CfsCard extends Mixins(StateMixin) {
 
   get refillGroups() {
     const groups = new Map<string, { material: string; color: string; slots: string[] }>()
-    const onlineUnits = this.box.boxes
-      .filter(unit => unit.online)
-      .sort((a, b) => a.address - b.address)
+    const slotLabels = new Map<number, string>()
+    const occupied = new Map<number, { material: string; color: string; label: string }>()
+    const units = [...this.box.boxes].sort((a, b) => a.address - b.address)
 
-    for (const unit of onlineUnits) {
+    for (const unit of units) {
       for (const [position, index] of unit.slots.entries()) {
         const slot = this.slotByIndex[index]
-        const material = slot?.material.toUpperCase()
-        const color = spoolColor(slot?.color)?.toUpperCase()
-        if (!slot?.present || slot.external || !material || !color) continue
+        if (!slot || slot.external) continue
 
+        const label = unit.address + this.slotLetters[position]
+        slotLabels.set(index, label)
+        const material = slot.material?.toUpperCase()
+        const color = spoolColor(slot.color)?.toUpperCase()
+        if (!unit.online || !slot.present || !material || !color) continue
+
+        occupied.set(index, { material, color, label })
         const key = material + color
         const group = groups.get(key) ?? { material, color, slots: [] }
-        group.slots.push(unit.address + this.slotLetters[position])
+        group.slots.push(label)
         groups.set(key, group)
+      }
+    }
+
+    // Only the printer knows the filament still in the print path. The
+    // outgoing CFS inlet may already be empty or contain a different spool.
+    const runout = this.box.runout
+    if (
+      (this.printerPrinting || this.printerPaused) &&
+      this.box.data_ready &&
+      runout?.loaded_slot != null &&
+      Array.isArray(runout.chain) &&
+      runout.chain.length
+    ) {
+      const source = slotLabels.get(runout.loaded_slot)
+      const candidates = runout.chain.flatMap(index => {
+        const slot = occupied.get(index)
+        return slot ? [slot] : []
+      })
+      const first = candidates[0]
+      if (
+        source &&
+        first &&
+        !runout.chain.includes(runout.loaded_slot) &&
+        new Set(runout.chain).size === runout.chain.length &&
+        candidates.length === runout.chain.length &&
+        candidates.every(slot => slot.material === first.material && slot.color === first.color)
+      ) {
+        // Replace only the matching material group with the authoritative
+        // candidate order; leave all other physical spool groups unchanged.
+        groups.set(first.material + first.color, {
+          material: first.material,
+          color: first.color,
+          slots: [source, ...candidates.map(slot => slot.label)]
+        })
       }
     }
 
